@@ -75,6 +75,20 @@ The Desktop installers are separate from the five publication-numbered CLI
 [installation methods](/download-and-installation); their `D`, `G`, and `C`
 codes remain unchanged.
 
+### Optional download verification
+
+Download `SHA256SUMS` from the same release as your installer. Compute the
+installer's SHA-256 checksum, replacing `FILE` with its filename:
+
+| Platform | Command |
+| --- | --- |
+| Linux | `sha256sum FILE` |
+| macOS | `shasum -a 256 FILE` |
+| Windows PowerShell | `Get-FileHash FILE -Algorithm SHA256` |
+
+Compare the result with the entry for the **matching filename** in `SHA256SUMS`.
+Checksums detect damaged or changed downloads; they **do not replace code signing**.
+
 ### Storage, updates, and removal
 
 <details className="alert alert--info">

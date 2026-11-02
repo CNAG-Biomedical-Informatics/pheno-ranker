@@ -370,6 +370,23 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Generate and verify consolidated checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir publish-assets
+          mapfile -d '' -t installers < <(find release-assets -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*-setup.exe' \) -print0 | sort -z)
+          test "${#installers[@]}" -eq 5
+          for installer in "${installers[@]}"; do
+            name="$(basename "$installer")"
+            test ! -e "publish-assets/$name"
+            (cd "$(dirname "$installer")" && sha256sum --check "$name.sha256")
+            cp "$installer" "publish-assets/$name"
+          done
+          cd publish-assets
+          sha256sum -- *.AppImage *.dmg *-setup.exe > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
       - name: Publish inspected installers
         env:
           GH_TOKEN: ${{ github.token }}
@@ -377,8 +394,8 @@ jobs:
         shell: bash
         run: |
           version="$(tr -d '\r\n' < VERSION)"
-          mapfile -t assets < <(find release-assets -type f -print | sort)
-          test "${#assets[@]}" -eq 10
+          mapfile -t assets < <(find publish-assets -type f -print | sort)
+          test "${#assets[@]}" -eq 6
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
             gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
@@ -387,3 +404,7 @@ jobs:
               --title "Pheno-Ranker $version" \
               --notes "Desktop installers and SHA-256 checksums for Pheno-Ranker $version. Review platform tests and release notes before publishing."
           fi
+          # Remove checksum sidecars left by an earlier draft build.
+          while IFS= read -r checksum; do
+            gh release delete-asset "$RELEASE_TAG" "$checksum" --repo "$GITHUB_REPOSITORY" --yes
+          done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name | select(endswith(".sha256"))')
