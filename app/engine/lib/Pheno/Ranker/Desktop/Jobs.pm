@@ -252,10 +252,20 @@ sub submit {
         die "Selected files must be an array\n" unless ref($input->{files}{$role}) eq 'ARRAY';
         $files{$role} = [map {
             my $file = $self->resolve_grant($_);
-            +{path => $file, filename => path($file)->basename};
+            +{path => $file, filename => path($file)->basename, %{$self->{saved_inputs}{$_} || {}}};
         } @{$input->{files}{$role}}];
     }
-    if ($conversion eq 'projection') {
+    my $selection;
+    if ($conversion eq 'subcohort') {
+        require Pheno::Ranker::Desktop::Subcohort;
+        my $options = $request->{options};
+        die "Choose a source run and record IDs only.\n" unless !keys(%files) && !exists($input->{data})
+            && ref($options) eq 'HASH' && keys(%$options) == 2;
+        my ($verified, $selected) = Pheno::Ranker::Desktop::Subcohort::prepare($self, $options->{'source-run'}, $options->{ids});
+        %files = %$verified;
+        $selection = $selected;
+        $request->{options} = {'source-run' => $options->{'source-run'}, records => scalar @{$selection->{ids}}};
+    } elsif ($conversion eq 'projection') {
         my $source = $self->status(($request->{options} || {})->{'source-run'});
         die "Select a completed cohort run\n" unless $source->{conversion} eq 'cohort' && $source->{status} eq 'completed';
         my ($matrix) = grep {$_->{filename} eq 'matrix.txt'} @{$source->{result}{artifacts} || []};
@@ -271,7 +281,10 @@ sub submit {
     my $id = _id();
     my $dir = path($self->{root}, $id);
     $dir->mkpath({mode => 0700});
+    my ($reference) = (@{$files{reference} || []}, @{$files{precomputed} || []});
+    my $origin = $reference && $reference->{sourceRun};
     my $status = { id => $id, conversion => $conversion, status => 'queued', created => time(),
+        (defined($origin) ? (rerunOf => $origin) : ()),
         safety => assess($conversion,\%files,$request->{options} || {},$input->{data},$self->{limits}),
         limits=>{%{$self->{limits}}},
         inputs => [map {my $role=$_; map {+{role=>$role,filename=>$_->{filename},path=>$_->{path}}} @{$files{$role}}} sort keys %files],
@@ -282,6 +295,7 @@ sub submit {
     _write($dir->child('request.json'), { conversion => $conversion, files => \%files,
         request => { (exists($input->{data}) ? (input => {data => $input->{data}}) : ()),
             options => $request->{options} || {}, output => $request->{output} || {} },
+        ($selection ? (selection => $selection) : ()),
         destination => $destination,limits=>{%{$self->{limits}}} });
     _write($dir->child('status.json'), $status);
     push @{$self->{queue}}, $id;
@@ -667,18 +681,21 @@ sub perform {
     my $staging=$dir->child('staging'); $staging->mkpath({mode=>0700});
     my $ok=eval {
         my @fingerprints;
-        for my $role (keys %{$job->{files}}) {
+        for my $role (sort keys %{$job->{files}}) {
             for my $entry (@{$job->{files}{$role}}) {
                 my $file=$entry->{path};
                 die "Selected input is no longer available\n" if !-e $file || -l $file;
+                die "The saved input $entry->{filename} is no longer a file.\n" if $entry->{sha256} && !-f $file;
                 if (-d $file) {
                     find({no_chdir=>1,wanted=>sub { die "Directory packages must not contain symbolic links\n" if -l $File::Find::name }},$file);
                 }
                 if (-f $file) {
                     open my $fh,'<:raw',$file or die "Cannot read selected input\n";
                     my $sha=Digest::SHA->new(256)->addfile($fh)->hexdigest; close $fh;
+                    die "$entry->{filename} has changed since the original run. Select it again in Setup.\n"
+                        if $entry->{sha256} && $entry->{sha256} ne $sha;
                     push @fingerprints,{filename=>$entry->{filename},role=>$role,sha256=>$sha};
-                    if ($role eq 'config' || $role eq 'weights') {
+                    if ($job->{conversion} ne 'subcohort' && ($role eq 'config' || $role eq 'weights')) {
                         my $snapshot=$dir->child('snapshot-'.$role.'-'.$entry->{filename});
                         copy($file,$snapshot) or die "Cannot snapshot settings\n";
                         $entry->{path}="$snapshot";
@@ -686,7 +703,7 @@ sub perform {
                 }
             }
         }
-        my $delivery={directory=>"$staging",workspace=>"$staging",native=>1,limits=>limits($job->{limits}),
+        my $delivery={directory=>"$staging",workspace=>"$staging",native=>1,limits=>limits($job->{limits}),selection=>$job->{selection},
             progress=>sub {
                 $status->{stage}=$_[0];
                 push @{$status->{stages}}, {time=>time(),message=>$_[0]};

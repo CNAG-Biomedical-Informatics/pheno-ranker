@@ -19,11 +19,26 @@ configuration before comparing categorical records.
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">
 
-In Desktop, obtain and extract the same `clinical.tsv`, then use
-**Tools > CSV/TSV** to convert it. Select **Use in analysis** to carry the JSON
-and configuration into cohort setup. Apply the same term exclusions described
-below before running. Desktop does not bundle the TCGA dataset or perform the
-download steps for you. The CLI tab includes the download and preparation recipe.
+Download a small cohort from the [GDC Cohort Builder](https://portal.gdc.cancer.gov/analysis_page?app=CohortBuilder&tab=general)
+and extract `clinical.tsv`. Desktop does not download the data. The CLI tab
+includes the download steps and a recipe for selecting 5,000 rows.
+
+1. Open **Tools > CSV / TSV preparation** and select the table.
+2. In **Advanced options**, select **Tab** as the column separator, enter
+   `id` as the **Identifier column** and enable **Generate identifiers**.
+   The same case may appear in several rows, so `case_id` is not a unique key.
+3. Select **Run utility**, then **Use in analysis**. Desktop loads the converted
+   JSON and its matching configuration into **Cohort comparison**.
+4. Under **Customize analysis**, choose **Exclude selected** and select `id`.
+   Exclude other identifiers and dates too. To apply the exclusions from the
+   CLI example, edit **Configuration** under **Advanced settings**, add the
+   `exclude_variables_regex` line from the CLI tab and select **Validate and use copy**.
+5. Select **Run analysis**. Open **MDS** and select a point to check which
+   variables it shares with its nearest neighbors.
+
+**Each point represents one row, not necessarily one patient.** Two nearby
+points may be records from the same case. Check the original table before
+interpreting the comparison.
 
 </TabItem>
 <TabItem value="cli" label="CLI">
@@ -49,7 +64,7 @@ The file we will use is `clinical.tsv`.
 `Pheno-Ranker` works natively with `JSON`, including nested arrays. For this example, we stick with `TSV` because it is easier to inspect and convert with the included CSV utility. The only caveat is that in the TSV, instead of all case-level data being consolidated into one object, we may have multiple rows per `"case_id"`. Just be aware of that.
 
 </details>
-4. If you didn't select a specific cohort, you will end up with a TSV covering >45K cases and >100K rows. That might be a bit too much, so we will downsample to ~5K cases and replace empty values (and not reported) with "NA":
+4. If you didn't select a specific cohort, you may have a TSV covering >45K cases and >100K rows. Keep the header and the first 5,000 data rows and replace missing-value markers with "NA":
 
 ```bash
 head -5001 clinical.tsv | sed -e "s/'--/NA/g" -e 's/[Nn]ot reported/NA/ig' > clinical_filtered.tsv

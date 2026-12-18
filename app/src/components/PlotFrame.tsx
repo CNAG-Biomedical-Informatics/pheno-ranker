@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Maximize, Minimize } from 'lucide-react'
 
-export default function PlotFrame({children, title}: {children: ReactNode; title: string}) {
+export default function PlotFrame({children, title, actions}: {children: ReactNode; title: string; actions?: ReactNode}) {
   const [expanded, setExpanded] = useState(false)
   const frame = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -28,7 +28,7 @@ export default function PlotFrame({children, title}: {children: ReactNode; title
   }, [expanded])
   return <section ref={frame} className={`plot-frame${expanded ? ' plot-frame-expanded' : ''}`}
     role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label={title}>
-    <div className="plot-frame-toolbar"><strong>{title}</strong><button ref={toggle}
+    <div className="plot-frame-toolbar"><strong>{title}</strong>{actions}<button ref={toggle}
       aria-label={expanded ? 'Restore plot size' : 'Expand plot'} title={expanded ? 'Restore plot size (Esc)' : 'Expand plot'}
       aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
       {expanded ? <Minimize/> : <Maximize/>}{expanded ? 'Restore' : 'Expand'}

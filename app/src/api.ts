@@ -1,3 +1,4 @@
+import type {Inspection, MatrixSummary} from './exploration'
 import { connection } from './desktop'
 import type { FileHandle, Job, Operation, Preview, PairAlignmentRow } from './types'
 import type {AnalysisLimits} from './limits'
@@ -18,10 +19,18 @@ export async function request<T>(path: string, body?: unknown, method = body ===
 }
 export const operations = () => request<Operation[]>('/api/operations')
 export const jobs = () => request<Job[]>('/api/jobs')
+export const restoreSetup = (id: string) => request<{
+  conversion: string; files: Record<string, FileHandle[]>; options: Record<string, unknown>
+}>(`/api/jobs/${id}/setup`, {})
 export const runLog = (id: string) => request<Preview>(`/api/jobs/${id}/log`)
 export const submit = (body: unknown) => request<Job>('/api/jobs', body)
 export const cancel = (id: string) => request<Job>(`/api/jobs/${id}/cancel`, {})
-export const example = (mode: string, operation?: string) => request<Record<string, FileHandle[]>>(`/api/examples/${mode}`, operation ? {operation} : {})
+export async function example(mode: string, operation?: string) {
+  const files = await request<Record<string, FileHandle[]>>(`/api/examples/${mode}`, operation ? {operation} : {})
+  // The installation directory is not a user-selected path. Keep the file grant and filename.
+  for (const entries of Object.values(files)) for (const file of entries) delete file.displayPath
+  return files
+}
 export type StoreRelease = {tag: string; bytes: number; sha256: string; url: string; records?: number; collections?: {name: string; records: number}[]}
 export const storeCached = () => request<StoreRelease[]>('/api/phenopacket-store/cached')
 export const storeLatest = () => request<StoreRelease>('/api/phenopacket-store/latest', {})
@@ -33,6 +42,11 @@ export const importBeacon = (body: {url: string; token: string; filters: string[
   request<{files: FileHandle[]; pages: number; records: number; endpoint: string; pageLimitReached?: boolean}>('/api/beacon/import', body)
 export const preview = (id: string, artifact: string) => request<Preview>(`/api/jobs/${id}/outputs/${artifact}/preview`)
 export const pairAlignment = (id: string, reference: string) => request<{rows: PairAlignmentRow[]}>(`/api/jobs/${id}/alignment`, {reference})
+export const inspect = (id: string, ids: string[]) => request<Inspection>(`/api/jobs/${id}/inspect`, {ids})
+export const matrixSummary = (id: string) => request<MatrixSummary>(`/api/jobs/${id}/inspect`, {summary: true})
+export const extract = (id: string, ids: string[]) => submit({
+  conversion: 'subcohort', input: {files: {}}, options: {'source-run': id, ids}, output: {},
+})
 export const reuse = (id: string, artifact: string) => request<FileHandle>(`/api/jobs/${id}/outputs/${artifact}/input`, {})
 export type JobSettings = {maxConcurrentJobs: number; maxAllowedConcurrentJobs: number; defaultOutputFolder?: string | null; managedOutputRoot?: string; limits?: AnalysisLimits}
 export const updateLimits = (limits: AnalysisLimits) => request<JobSettings>('/api/jobs/settings', {limits})

@@ -31,7 +31,7 @@ export default function TermSelection({files, values, onChange}: {files: Record<
   return <section className="term-selection" aria-label="Term selection">
     <h2>Terms to compare</h2>
     <label>Selection mode <select value={mode} onChange={event => update(event.target.value, event.target.value === 'all' ? [] : selection)}><option value="all">All terms</option><option value="include">Include selected</option><option value="exclude">Exclude selected</option></select></label>
-    <p className="muted">{mode === 'all' || !selection.length ? 'All terms are included, subject to configuration filtering.' : mode === 'include' ? 'Only the selected terms will be compared.' : 'The selected terms will be left out.'}</p>
+    {mode !== 'all' && !selection.length && <p className="muted">No selection yet. All configured terms will be compared.</p>}
     {mode !== 'all' && <>
       <div className="term-chips">{available.map(term => <button key={term} type="button" aria-pressed={selection.includes(term)} onClick={() => update(mode, selection.includes(term) ? selection.filter(value => value !== term) : [...selection, term])}>{term}{selection.includes(term) ? ' ×' : ' +'}</button>)}</div>
       {choices.present.length > 0 && <button type="button" onClick={() => setMore(value => !value)}>{more ? 'Show terms found in inputs' : 'Show all configured terms'}</button>}

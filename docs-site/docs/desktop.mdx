@@ -6,11 +6,7 @@ slug: "/desktop"
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import Link from '@docusaurus/Link';
-import useBaseUrl from '@docusaurus/useBaseUrl';
-
-export const DesktopScreenshot = ({name, alt}) => (
-  <img src={useBaseUrl(`/img/${name}`)} alt={alt} className="desktopScreenshot" />
-);
+import DesktopScreenshot from '@site/src/components/DesktopScreenshot';
 
 Pheno-Ranker Desktop provides a local graphical interface for patient ranking,
 cohort comparison, and companion tools. It uses the same analysis engine as the
@@ -159,37 +155,37 @@ first.
 1. Select **Cohort comparison** or **Patient ranking**.
 2. Open **Examples**, then select **Load example**. Patient mode loads both the
    target and reference data. Nothing runs until you select **Run analysis**.
-3. Select **Run analysis** in the top toolbar. Follow the run on the left, then
+3. Select **Run analysis** to the right of the **Setup** tabs. Follow the run on the left, then
    open it to inspect the results.
 
-<figure className="desktopScreenshotFrame">
-  <DesktopScreenshot
-    name="desktop-setup.png"
-    alt="Pheno-Ranker Desktop with cohort mode, the Examples source, and a loaded example ready to run"
-  />
-  <figcaption>The mode, input source, selected files, and readiness check are visible before an analysis starts.</figcaption>
-</figure>
+<DesktopScreenshot name="desktop-setup.png" alt="Cohort comparison with the example individuals.json ready to run">
+  Check the selected files beside Ready to run before starting the analysis.
+</DesktopScreenshot>
 
 Use the defaults for a first run. **Customize analysis**, **Output options**,
 and **Advanced settings** stay folded until needed. **Reset setup** clears the
 current setup without deleting runs or original files.
+
+To try a different configuration or weights file, open **Advanced settings**.
+The pencil opens the YAML editor. **Validate and use copy** applies the changes
+without overwriting your file.
 
 ## Explore Results
 
 <Tabs defaultValue="patient" groupId="desktop-results">
 <TabItem value="patient" label="Patient ranking">
 
-The ranking table orders reference records for the selected target. Select a
-reference ID to inspect the pair by entity and term, including the contribution
-to Hamming distance.
+The ranking table orders reference records for the selected target. Use
+**Details** for statistics or **Full table** for the original columns. When
+alignment is enabled, select a reference ID to inspect shared terms and the
+differences that contribute to Hamming distance.
 
-<figure className="desktopScreenshotFrame">
-  <DesktopScreenshot
-    name="desktop-patient-ranking.png"
-    alt="Completed patient ranking in Pheno-Ranker Desktop with ranked reference records"
-  />
-  <figcaption>A completed patient run with its ranking table and retained output files.</figcaption>
-</figure>
+<DesktopScreenshot name="desktop-patient-ranking.png" alt="Example ranking with Jaccard, Hamming and shared terms for each reference">
+  The first reference matches all 77 target terms and has no differences.
+</DesktopScreenshot>
+
+Try the [OMIM and ORPHA example](/omim-database) to see how shared terms
+affect the ranking.
 
 </TabItem>
 <TabItem value="cohort" label="Cohort comparison">
@@ -197,29 +193,65 @@ to Hamming distance.
 Cohort runs provide output files and, when requested, MDS or UMAP projections,
 a network, and a heatmap. Plots can be expanded to fill the window.
 
-<figure className="desktopScreenshotFrame">
-  <DesktopScreenshot
-    name="desktop-cohort-mds.png"
-    alt="Expanded MDS projection from a completed cohort comparison in Pheno-Ranker Desktop"
-  />
-  <figcaption>An expanded MDS projection generated from a completed cohort comparison.</figcaption>
-</figure>
+Select a point or node to see its [nearest neighbors](/cohort#read-the-results) in the
+**Inspector**. Select a heatmap cell or network edge to compare two records.
+With intermediate files retained, the Inspector shows the terms they share
+and the percentage of each profile those terms cover.
+
+In **Heatmap**, select **Cluster rows and columns** to group similar records.
+Clear it to return to the original order. Your selection stays the same
+when you reorder the heatmap or switch views.
+
+Use **Lasso** on MDS or UMAP to select several records, then **Extract
+subcohort**. This creates a separate run with the complete original records,
+including fields excluded from comparison. Extraction requires unchanged
+source files. Select **Use in analysis** to analyze the subset.
+
+<DesktopScreenshot name="desktop-cohort-mds.png" alt="MDS plot with one record selected and its nearest neighbors in the Inspector">
+  The closest neighbor of 107:week_0_arm_1 has a Hamming distance of 6.
+</DesktopScreenshot>
 
 </TabItem>
 </Tabs>
 
-For a completed dense cohort matrix, **Add projection** creates MDS or UMAP
-coordinates without repeating the pairwise comparisons. Interactive previews
-may be limited for very large outputs; the complete saved files are retained.
-See [Patient Mode](/patient) and [Cohort Mode](/cohort) for interpretation.
+If you already have MDS, select **Add UMAP plot** to reuse the saved dense
+matrix without repeating the pairwise comparisons. **Adjust UMAP** creates
+another plot with different parameters. For large cohorts, some previews may
+be unavailable even when the complete files are saved.
+
+For an OMIM or ORPHA profile, the external-link icon in the **Inspector** or
+patient pair comparison opens that entry in your browser. The link contains
+only the public disease identifier.
+
+## Compare Runs
+
+1. In **Runs**, open the **…** menu of a completed analysis and select **Rerun with changes**.
+2. Review **Setup**, change one setting such as the metric, then select **Run analysis**.
+3. Open **Compare runs** on the new run. Desktop selects the original run if
+   the inputs match. Use **Compare with** to select a different run.
+
+Desktop checks the original data files and restores saved copies of any
+configuration and weights. If a data file has changed or is missing, select
+your inputs under **User files** instead.
+
+- **Patient ranking:** see which references gained or lost positions, with both
+  scores side by side. **Not listed** means the reference was not in that saved
+  ranking, which may contain only the top matches.
+- **Cohort comparison:** select a point before opening **Compare runs**, or
+  enter a record ID and select **Compare neighbors**. Shared neighbors are
+  highlighted. **Summarize both matrices** compares all non-self pairs.
+
+Desktop checks the reference files and, in patient mode, the target by checksum.
+If they differ, you can compare settings but not individual results. A subcohort
+and its parent are different inputs.
 
 ## Choose Data
 
 | Source | Use it for |
 | --- | --- |
-| **User files** | Local BFF, PXF, generic JSON, configuration, and weights files. |
-| **Use cases** | Bundled OMIM/ORPHA references or Phenopacket Store collections. |
 | **Examples** | A small offline analysis requiring no setup. |
+| **Use cases** | [OMIM and ORPHA](/omim-database) or [Phenopacket Store collections](/phenopackets-corpus). |
+| **User files** | Local BFF, PXF, generic JSON, configuration, and weights files. |
 | **Previous runs** | Reuse compatible outputs from completed jobs. |
 | **Beacon** | Retrieve reference records from a Beacon v2 endpoint. |
 
@@ -233,6 +265,11 @@ reports, QR encoding and decoding, and PDF reports. Completed runs offer relevan
 follow-up actions using the matching outputs, reducing manual file selection.
 
 ## Save Work
+
+Choose **Export HTML** on a completed analysis to save an interactive report
+that opens offline. It includes the ranking or cohort statistics and available
+plots, plus settings and input checksums. **Review before sharing:** reports
+can contain record IDs, run names and input filenames.
 
 - Save a project from the application menu. Keep its `.phenoranker` file and
   `.phenoranker.data` directory together.

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import RunOutputPicker, { reusableOutputs } from './RunOutputPicker'
 import type { Job, OutputFile } from '../types'
+import {compatibleOperations} from '../handoffs'
 
 const artifact = (filename: string): OutputFile => ({id: filename, filename, kind: 'json', mediaType: 'application/json', bytes: 10})
 const job: Job = {id: 'source-run', name: 'Example cohort', conversion: 'simulate', status: 'completed', created: 0,
@@ -37,4 +38,19 @@ it('reports unavailable files without submitting a job', async () => {
   fireEvent.change(screen.getByRole('combobox'), {target: {value: JSON.stringify([job.id, 'simulated.json'])}})
   expect(await screen.findByRole('alert')).toHaveTextContent('File no longer exists')
   expect(screen.getByRole('combobox')).toBeEnabled()
+})
+
+it('never offers plot coordinates as input; the extracted records are reusable instead', () => {
+  const operation = {id: 'cohort', label: 'Cohort', available: true, description: '', options: [],
+    input: {files: [{name: 'reference', label: 'Reference cohorts', required: true, multiple: true}]}}
+  for (const filename of ['umap.json', 'mds.json', 'graph.json', 'collection-labels.json']) {
+    const file = artifact(filename)
+    const run = {...job, conversion: 'projection', result: {artifacts: [file], warnings: []}}
+    expect(reusableOutputs(run, 'cohort', 'reference')).toEqual([])
+    expect(compatibleOperations(run, file, [operation])).toEqual([])
+  }
+  const file = artifact('subcohort.json')
+  const subset = {...job, conversion: 'subcohort', result: {artifacts: [file], warnings: []}}
+  expect(reusableOutputs(subset, 'cohort', 'reference')).toEqual([file])
+  expect(compatibleOperations(subset, file, [operation])).toEqual([operation])
 })

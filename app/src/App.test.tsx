@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen, within, waitFor } from '@testing-librar
 import { beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import * as api from './api'
-import { confirmAction, selectPaths } from './desktop'
+import { confirmAction, reloadInterface, selectPaths } from './desktop'
 import {listen} from '@tauri-apps/api/event'
+import version from '../../VERSION?raw'
 
 vi.mock('@tauri-apps/api/event', () => ({listen: vi.fn().mockResolvedValue(() => {})}))
 vi.mock('@tauri-apps/api/window', () => ({getCurrentWindow: () => ({setTitle: vi.fn().mockResolvedValue(undefined)})}))
-vi.mock('./api', () => ({operations: vi.fn(), jobs: vi.fn(), example: vi.fn(), request: vi.fn(), reuse: vi.fn(), submit: vi.fn(), getJobSettings: vi.fn(), storeCached: vi.fn(), storeImport: vi.fn()}))
-vi.mock('./desktop', () => ({confirmAction: vi.fn().mockResolvedValue(true), selectPaths: vi.fn()}))
+vi.mock('./api', () => ({operations: vi.fn(), jobs: vi.fn(), example: vi.fn(), request: vi.fn(), reuse: vi.fn(), submit: vi.fn(), restoreSetup: vi.fn(), getJobSettings: vi.fn(), storeCached: vi.fn(), storeImport: vi.fn()}))
+vi.mock('./desktop', () => ({confirmAction: vi.fn().mockResolvedValue(true), reloadInterface: vi.fn(), selectPaths: vi.fn()}))
 vi.mock('./components/Results', () => ({default: () => <p>Result preview</p>}))
 
 beforeEach(() => {
@@ -55,6 +56,82 @@ it('shows workflow icons beside run names without replacing status text', async 
   expect(history.querySelector('.run-state.queued')).toHaveTextContent('queued')
 })
 
+it('folds Runs independently of the sidebar and keeps active jobs visible', async () => {
+  const {unmount} = render(<App/>)
+  const runs = await screen.findByRole('button', {name: 'Runs 2'})
+  const input = screen.getByLabelText('Find runs')
+  fireEvent.change(input, {target: {value: 'no match'}})
+  expect(screen.getByText('No matching runs.')).toBeVisible()
+  fireEvent.click(screen.getByLabelText('Clear run search'))
+  expect(input).toHaveValue('')
+  fireEvent.click(runs)
+  expect(runs).toHaveAttribute('aria-expanded', 'false')
+  expect(runs).toHaveTextContent('1 active')
+  expect(input).not.toBeVisible()
+  expect(screen.getByRole('button', {name: 'Settings'})).toBeVisible()
+  unmount()
+  render(<App/>)
+  const closed = await screen.findByRole('button', {name: /Runs 2.*active/})
+  expect(closed).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(closed)
+  expect(screen.getByLabelText('Find runs')).toBeVisible()
+})
+
+it('closes Settings back to the view it was opened from', async () => {
+  render(<App/>)
+  await screen.findByRole('group', {name: 'Analysis mode'})
+  fireEvent.click(screen.getByRole('button', {name: 'Settings'}))
+  fireEvent.click(screen.getByRole('button', {name: 'Close settings'}))
+  expect(screen.getByRole('button', {name: 'Setup'})).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(screen.getByRole('button', {name: /^patient completed/}))
+  fireEvent.click(screen.getByRole('button', {name: 'Settings'}))
+  fireEvent.click(screen.getByRole('button', {name: 'Close settings'}))
+  expect(screen.getByRole('button', {name: 'Selected run'})).toHaveAttribute('aria-current', 'page')
+})
+
+it('opens About from the native menu only and keeps the underlying workspace', async () => {
+  vi.mocked(listen).mockClear()
+  render(<App/>)
+  await screen.findByRole('group', {name: 'Analysis mode'})
+  fireEvent.click(screen.getByRole('button', {name: 'Settings'}))
+  expect(screen.queryByText('About Pheno-Ranker')).not.toBeInTheDocument()
+  const handler = vi.mocked(listen).mock.calls.find(call => call[0] === 'desktop-menu')![1]
+  await act(async () => handler({event: 'desktop-menu', id: 0, payload: 'about'}))
+  const dialog = within(screen.getByRole('dialog', {name: 'About Pheno-Ranker'}))
+  expect(dialog.getByText('Version ' + version.trim())).toBeVisible()
+  expect(dialog.getByText('Plotly.js')).not.toBeVisible()
+  fireEvent.click(dialog.getByText('Software components'))
+  expect(dialog.getByText('Cytoscape.js')).toBeVisible()
+  fireEvent.click(dialog.getByRole('button', {name: 'Close About Pheno-Ranker'}))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', {name: 'Settings'})).toBeVisible()
+})
+
+it('guards Reload Interface without quitting or cancelling work, and hides the browser menu', async () => {
+  vi.mocked(listen).mockClear()
+  vi.mocked(reloadInterface).mockClear()
+  vi.mocked(confirmAction).mockClear()
+  const {unmount} = render(<App/>)
+  const modes = await screen.findByRole('group', {name: 'Analysis mode'})
+  expect(fireEvent.contextMenu(modes)).toBe(false)
+  expect(fireEvent.keyDown(document, {ctrlKey: true, key: 'c'})).toBe(true)
+  expect(fireEvent.keyDown(document, {ctrlKey: true, key: 'r'})).toBe(false)
+  const handler = vi.mocked(listen).mock.calls.find(call => call[0] === 'desktop-menu')![1]
+  const reload = () => act(async () => handler({event: 'desktop-menu', id: 0, payload: 'reload'}))
+  await reload()
+  expect(reloadInterface).toHaveBeenCalledTimes(1)
+  expect(confirmAction).not.toHaveBeenCalled()
+  fireEvent.click(within(modes).getByRole('button', {name: /^patient /}))
+  vi.mocked(confirmAction).mockResolvedValueOnce(false)
+  await reload()
+  expect(confirmAction).toHaveBeenCalledWith('Unsaved changes', expect.any(String))
+  expect(reloadInterface).toHaveBeenCalledTimes(1)
+  await act(async () => {fireEvent.keyDown(document, {key: 'F5'})})
+  expect(reloadInterface).toHaveBeenCalledTimes(2)
+  unmount()
+  expect(fireEvent.contextMenu(document)).toBe(true)
+})
+
 it('toggles the run sidebar from the native View menu', async () => {
   vi.mocked(listen).mockClear()
   render(<App/> )
@@ -74,7 +151,11 @@ it('starts fresh when changing input sources without running jobs', async () => 
   vi.mocked(api.example).mockResolvedValue({reference: [{id: 'example', filename: 'example.json', directory: false, bytes: 10}]})
   render(<App/> )
   fireEvent.click(await screen.findByRole('button', {name: /Patient Rank reference/}))
-  expect(await screen.findByRole('button', {name: 'User files'})).toHaveAttribute('aria-pressed', 'true')
+  const choices = screen.getByRole('group', {name: 'Choose input source'}).querySelectorAll('button')
+  expect([...choices].map(item => item.textContent)).toEqual(['Examples', 'Use cases', 'User files', 'Previous runs', 'Beacon'])
+  expect(choices[0]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(choices[2])
+  expect(choices[2]).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', {name: 'Select Reference'})).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Examples'}))
   expect(screen.getByRole('button', {name: 'Load example'})).toHaveClass('primary')
@@ -93,6 +174,40 @@ it('starts fresh when changing input sources without running jobs', async () => 
   expect(screen.queryByRole('button', {name: 'Remove example.json'})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'User files'}))
   expect(screen.getByRole('button', {name: 'Select Target'})).toBeInTheDocument()
+  expect(api.submit).not.toHaveBeenCalled()
+})
+
+it('restores a completed analysis for review and only submits after the user runs it', async () => {
+  vi.mocked(api.operations).mockResolvedValue(['cohort', 'patient'].map(id => ({
+    id, label: id, description: '', available: true, options: [{name: 'max-out', kind: 'integer', label: 'Maximum ranked records'}],
+    input: {files: [{name: 'reference', label: 'Reference', required: false, multiple: true},
+      {name: 'target', label: 'Target', required: true, multiple: false}]},
+  })))
+  vi.mocked(api.restoreSetup).mockResolvedValueOnce({conversion: 'patient', options: {'max-out': 17},
+    files: Object.fromEntries(['reference', 'target'].map(role => [role, [{id: role, filename: role + '.json', bytes: 42, directory: false, sourceRun: 'run-one'}]]))})
+  vi.mocked(api.submit).mockResolvedValueOnce({id: 'new', status: 'queued', conversion: 'patient', created: 3, sources: [], options: {}})
+  render(<App/>)
+  fireEvent.click(await screen.findByRole('button', {name: 'Actions for csv'}))
+  expect(screen.queryByText('Rerun with changes')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'Actions for patient'}))
+  fireEvent.click(screen.getByRole('button', {name: 'Rerun with changes'}))
+  expect(await screen.findByText(/Setup from/)).toBeInTheDocument()
+  expect(api.restoreSetup).toHaveBeenCalledWith('run-one')
+  expect(api.submit).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', {name: 'User files'})).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', {name: 'Remove target.json'})).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'Run analysis'}))
+  await waitFor(() => expect(api.submit).toHaveBeenCalledWith({conversion: 'patient', options: {'max-out': 17}, output: {},
+    input: {files: {reference: ['reference'], target: ['target']}}}))
+})
+
+it('keeps the previous setup intact if a saved input has changed', async () => {
+  vi.mocked(api.restoreSetup).mockRejectedValueOnce(new Error('Alice.json has changed'))
+  render(<App/>)
+  fireEvent.click(await screen.findByRole('button', {name: 'Actions for patient'}))
+  fireEvent.click(screen.getByRole('button', {name: 'Rerun with changes'}))
+  expect(await screen.findByText(/Alice.json has changed/)).toBeInTheDocument()
+  expect(screen.getByRole('button', {name: 'Examples'})).toHaveAttribute('aria-pressed', 'true')
   expect(api.submit).not.toHaveBeenCalled()
 })
 
@@ -129,7 +244,7 @@ it('resets a loaded patient example without deleting runs or leaving the Example
   fireEvent.click(await screen.findByRole('button', {name: /patient Rank reference/}))
   fireEvent.click(screen.getByRole('button', {name: 'Examples'}))
   expect(screen.queryByRole('button', {name: 'Select Target'})).not.toBeInTheDocument()
-  expect(screen.getByText(/includes both a target patient and reference records/)).toBeVisible()
+  expect(screen.getByText(/Includes a target patient and a reference cohort/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', {name: 'Load example'}))
   await screen.findByText('Ready to run')
   fireEvent.click(screen.getByRole('button', {name: 'Reset Examples'}))
@@ -265,7 +380,7 @@ it('requires both QR images and the matching template before decoding', async ()
   fireEvent.click(screen.getByRole('button', {name: 'Select QR images'}))
   await screen.findByRole('button', {name: 'Remove Beacon_1.png'})
   expect(screen.getByRole('button', {name: 'Run utility'})).toBeDisabled()
-  expect(screen.getByText('Select global hash / template before running.')).toBeInTheDocument()
+  expect(screen.getByText('Select global hash / template')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Select Global hash / template'}))
   await waitFor(() => expect(screen.getByRole('button', {name: 'Run utility'})).toBeEnabled())
   fireEvent.click(screen.getByRole('button', {name: 'Remove glob_hash.json'}))
@@ -305,10 +420,10 @@ it('opens simulated outputs in Cohort and Previous runs rather than Use cases', 
   fireEvent.click(await screen.findByRole('button', {name: 'Use cases'}))
   fireEvent.click(await screen.findByRole('button', {name: /^My simulation completed/}))
   fireEvent.click(screen.getByRole('button', {name: 'Use in analysis'}))
-  await screen.findByText('Reference: simulated.json')
+  await screen.findByRole('button', {name: 'Remove simulated.json'})
   expect(screen.getByRole('button', {name: /cohort Compare all records/})).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', {name: 'Previous runs'})).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByText(/Inputs selected from My simulation/)).toBeInTheDocument()
+  expect(screen.getByText(/simulated.json.*My simulation/)).toBeInTheDocument()
   expect(api.submit).not.toHaveBeenCalled()
 })
 
@@ -391,8 +506,8 @@ it('prepares both QR inputs from the selected run without launching it', async (
   render(<App/>)
   fireEvent.click(await screen.findByRole('button', {name: /^Patient completed/}))
   fireEvent.click(screen.getByRole('button', {name: 'Create QR codes'}))
-  expect(await screen.findByText('profiles.json')).toBeInTheDocument()
-  expect(screen.getByText('dictionary.json')).toBeInTheDocument()
+  expect(await screen.findByRole('button', {name: 'Remove profiles.json'})).toBeInTheDocument()
+  expect(screen.getByRole('button', {name: 'Remove dictionary.json'})).toBeInTheDocument()
   expect(api.reuse).toHaveBeenCalledWith('analysis', 'profiles')
   expect(api.reuse).toHaveBeenCalledWith('analysis', 'dictionary')
   expect(screen.getByRole('button', {name: 'Run utility'})).toBeInTheDocument()
@@ -439,8 +554,11 @@ it('separates examples from use cases and loads a use case without submitting', 
   expect(screen.queryByRole('option', {name: /Phenopacket corpus/})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
   await waitFor(() => expect(api.example).toHaveBeenCalledWith('orpha', 'cohort'))
-  expect(await screen.findByText(/ORPHA disease profiles loaded/)).toBeInTheDocument()
+  expect(await screen.findByText('Ready to run')).toBeInTheDocument()
   expect(screen.getByRole('button', {name: /cohort Compare all/})).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.change(screen.getByLabelText('Use case'), {target: {value: 'omim'}})
+  expect(screen.getByRole('button', {name: 'Run analysis'})).toBeDisabled()
+  expect(screen.queryByText('Ready to run')).not.toBeInTheDocument()
   expect(api.submit).not.toHaveBeenCalled()
 })
 
@@ -471,7 +589,7 @@ it('loads a use case over existing settings without a confirmation or starting a
   vi.mocked(api.example).mockClear()
   vi.mocked(confirmAction).mockClear()
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
-  expect(await screen.findByText(/OMIM disease profiles loaded/)).toBeInTheDocument()
+  expect(await screen.findByText('Ready to run')).toBeInTheDocument()
   expect(api.example).toHaveBeenCalledWith('omim', 'cohort')
   expect(confirmAction).not.toHaveBeenCalled()
   expect(screen.getByLabelText('Run note')).toHaveValue('')
@@ -483,14 +601,14 @@ it('clears use-case data and settings when choosing User files, without restorin
   render(<App/>)
   fireEvent.click(await screen.findByRole('button', {name: 'Use cases'}))
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
-  await screen.findByText(/OMIM disease profiles loaded/)
+  await screen.findByText('Ready to run')
   expect(screen.getByRole('button', {name: 'Use cases'})).toHaveAttribute('aria-pressed', 'true')
   fireEvent.change(screen.getByLabelText('Run note'), {target: {value: 'use-case settings'}})
   fireEvent.click(screen.getByRole('button', {name: 'User files'}))
   expect(screen.queryByRole('region', {name: 'Inputs for next run'})).not.toBeInTheDocument()
   expect(screen.getByRole('button', {name: 'Run analysis'})).toBeDisabled()
   expect(screen.getByLabelText('Run note')).toHaveValue('')
-  expect(screen.queryByText(/OMIM disease profiles loaded/)).not.toBeInTheDocument()
+  expect(screen.queryByText('Ready to run')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Use cases'}))
   expect(screen.queryByRole('region', {name: 'Inputs for next run'})).not.toBeInTheDocument()
   expect(api.submit).not.toHaveBeenCalled()
@@ -503,7 +621,7 @@ it('loads the disease reference in cohort mode without switching to patient mode
   fireEvent.click(screen.getByRole('button', {name: 'Use cases'}))
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
   await waitFor(() => expect(api.example).toHaveBeenCalledWith('omim', 'cohort'))
-  expect(await screen.findByText(/OMIM disease profiles loaded/)).toBeInTheDocument()
+  expect(await screen.findByText('Ready to run')).toBeInTheDocument()
   expect(screen.getByRole('button', {name: /cohort Compare all/})).toHaveAttribute('aria-pressed', 'true')
   expect(api.submit).not.toHaveBeenCalled()
 })
@@ -546,7 +664,7 @@ for (const route of ['picker', 'action']) {
       }
       await waitFor(() => expect(confirmAction).toHaveBeenCalledWith('Replace current inputs?', expect.stringContaining('matching configuration')))
       if (accept) {
-        expect(await screen.findByText('reference: example.json')).toBeInTheDocument()
+        expect(await screen.findByRole('button', {name: 'Remove example.json'})).toBeInTheDocument()
         expect(screen.getByRole('button', {name: 'Previous runs'})).toHaveAttribute('aria-pressed', 'true')
         if (route === 'action') expect(screen.getByRole('button', {name: /cohort Compare all records/})).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByRole('button', {name: 'Remove example_config.yaml'})).toBeInTheDocument()
@@ -554,7 +672,9 @@ for (const route of ['picker', 'action']) {
       } else {
         expect(api.reuse).not.toHaveBeenCalled()
         if (route === 'action') fireEvent.click(screen.getByRole('button', {name: 'New analysis'}))
-        for (const role of route === 'picker' ? ['config', 'weights', 'precomputed'] : roles) expect(screen.getByText(`${role}: old-${role}.json`)).toBeInTheDocument()
+        for (const role of route === 'picker' ? ['config', 'weights', 'precomputed'] : roles) {
+          expect(screen.getByText(role === 'target' ? 'old-target.json' : `${role}: old-${role}.json`)).toBeInTheDocument()
+        }
       }
       expect(api.submit).not.toHaveBeenCalled()
     })

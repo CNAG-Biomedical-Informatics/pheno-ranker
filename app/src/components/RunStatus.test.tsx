@@ -10,6 +10,7 @@ it('animates only running jobs and removes the spinner when finished', () => {
     rerender(<RunStatus status={status}/>)
     expect(screen.getByText(status)).toBeInTheDocument()
     expect(container.querySelector('.run-spinner')).not.toBeInTheDocument()
-    expect(container.querySelectorAll('svg')).toHaveLength(['queued', 'cancelling'].includes(status) ? 1 : 0)
+    expect(container.querySelectorAll('svg')).toHaveLength(1)
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   }
 })

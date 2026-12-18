@@ -13,9 +13,9 @@ export default function AnalysisSettings({operation, files, values, onChange, ad
 }) {
   const definitions = operation.options.filter(option => !['include-terms', 'exclude-terms'].includes(option.name))
   const groups = [
-    {title: 'Customize analysis', hint: 'Terms, metric, and ranking limit', options: definitions.filter(option => customize.has(option.name))},
-    {title: 'Output options', hint: 'Files, plots, and output folder', options: definitions.filter(option => outputs.has(option.name))},
-    {title: 'Advanced settings', hint: 'Configuration, weights, precomputed inputs, and resource limits', options: definitions.filter(option => !customize.has(option.name) && !outputs.has(option.name))},
+    {title: 'Customize analysis', hint: operation.id === 'patient' ? 'Terms, metric and ranking limit' : 'Terms and metric', options: definitions.filter(option => customize.has(option.name))},
+    {title: 'Output options', hint: operation.id === 'patient' ? 'Alignment, exports and folder' : 'Matrix, plots and folder', options: definitions.filter(option => outputs.has(option.name))},
+    {title: 'Advanced settings', hint: 'Configuration, weights and precomputed inputs', options: definitions.filter(option => !customize.has(option.name) && !outputs.has(option.name))},
   ]
   return <div className="analysis-settings">
     {groups.map((group, index) => <details className="setup-section conversion-card" key={group.title}>

@@ -30,3 +30,6 @@ export async function projectFile<T>(operation: 'open' | 'save', data?: unknown,
 export async function finishQuit(): Promise<void> {
   await invoke('finish_quit')
 }
+export function reloadInterface() {
+  window.location.reload()
+}

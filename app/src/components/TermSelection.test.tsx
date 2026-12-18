@@ -17,7 +17,7 @@ it('adds and removes chips and never submits include and exclude together', asyn
   fireEvent.change(screen.getByLabelText('Selection mode'), {target: {value: 'exclude'}})
   expect(JSON.parse(screen.getByTestId('terms').textContent!)).toEqual({'include-terms': [], 'exclude-terms': ['diseases']})
   fireEvent.click(screen.getByRole('button', {name: 'diseases ×'}))
-  expect(screen.getByText(/All terms are included/)).toBeInTheDocument()
+  expect(screen.getByText(/All configured terms will be compared/)).toBeInTheDocument()
 })
 it('offers other configured terms and supports custom entries', async () => {
   render(<Form/>)

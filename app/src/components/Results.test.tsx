@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Results from './Results'
 import * as api from '../api'
@@ -6,8 +6,8 @@ import type { Job } from '../types'
 import Plotly from 'plotly.js-dist-min'
 import cytoscape from 'cytoscape'
 
-vi.mock('../api', () => ({download: vi.fn(), pairAlignment: vi.fn()}))
-vi.mock('plotly.js-dist-min', () => ({default: {newPlot: vi.fn().mockResolvedValue(undefined), purge: vi.fn(), Plots: {resize: vi.fn()}}}))
+vi.mock('../api', () => ({download: vi.fn(), pairAlignment: vi.fn(), inspect: vi.fn()}))
+vi.mock('plotly.js-dist-min', () => ({default: {newPlot: vi.fn().mockResolvedValue(undefined), restyle: vi.fn(), relayout: vi.fn(), purge: vi.fn(), Plots: {resize: vi.fn()}}}))
 vi.mock('cytoscape', () => ({default: vi.fn(() => ({destroy: vi.fn(), resize: vi.fn(), fit: vi.fn(), on: vi.fn()}))}))
 const job: Job = {id: 'one', conversion: 'cohort', created: 0, status: 'completed', sources: [], options: {'similarity-metric-cohort': 'jaccard'}, result: {warnings: [], artifacts: [
   {id: 'mds', filename: 'mds.json', kind: 'json', mediaType: 'application/json', bytes: 100},
@@ -88,6 +88,64 @@ it('opens a dense cohort matrix as a heatmap and retains the file for saving', a
   fireEvent.click(screen.getByRole('button', {name: 'Show data'}))
   expect(screen.getByRole('table')).toBeInTheDocument()
 })
+it('reorders heatmap labels and scores together, and preserves the selected IDs when restoring file order', async () => {
+  const events: Record<string, (event: unknown) => void> = {}
+  const plot = async (element: HTMLElement) => {
+    Object.assign(element, {on: (name: string, handler: (event: unknown) => void) => {events[name] = handler}})
+  }
+  vi.mocked(Plotly.newPlot).mockImplementationOnce(plot).mockImplementationOnce(plot).mockImplementationOnce(plot)
+  vi.mocked(api.download).mockResolvedValue({text: async () => '\t001\t1\tc\n001\t1\t.2\t.9\n1\t.2\t1\t0\nc\t.9\t0\t1\n'} as Blob)
+  vi.mocked(api.inspect).mockResolvedValue({metric: 'jaccard', neighbors: [], records: 3, score: .9})
+  const artifacts = [{id: 'matrix', filename: 'matrix.txt', kind: 'txt', mediaType: 'text/plain', bytes: 42}]
+  render(<Results job={{...job, result: {artifacts, warnings: []}}} onReuse={vi.fn()} onSave={vi.fn()}/>)
+  const toggle = await screen.findByRole('checkbox', {name: 'Cluster rows and columns'})
+  expect(toggle).not.toBeChecked()
+  fireEvent.click(toggle)
+  await waitFor(() => expect(Plotly.newPlot).toHaveBeenCalledTimes(2))
+  const [, data, layout] = vi.mocked(Plotly.newPlot).mock.calls[1]
+  expect(layout).toMatchObject({xaxis: {ticktext: ['001', 'c', '1']}, yaxis: {ticktext: ['001', 'c', '1']}})
+  expect(data).toMatchObject([{z: [[1, .9, .2], [.9, 1, 0], [.2, 0, 1]]}, {yaxis: 'y2'}, {xaxis: 'x2'}])
+  act(() => events.plotly_click({points: [{curveNumber: 0, pointNumber: [0, 1]}]}))
+  await waitFor(() => expect(api.inspect).toHaveBeenCalledWith('one', ['001', 'c']))
+  expect(screen.queryByRole('table', {name: 'Profile coverage'})).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  await waitFor(() => expect(Plotly.newPlot).toHaveBeenCalledTimes(3))
+  expect(vi.mocked(Plotly.newPlot).mock.calls[2][1]).toMatchObject([{x: ['001', '1', 'c']}])
+  expect(Plotly.relayout).toHaveBeenLastCalledWith(expect.anything(), {shapes: expect.arrayContaining([
+    expect.objectContaining({x0: 1.5, x1: 2.5, y1: 1})])})
+})
+
+it('keeps exact IDs across heatmap, projection lasso and network, using scores from the source run', async () => {
+  const ids = ['001', '1', 'case:3']
+  const events: Record<string, (event: unknown) => void> = {}
+  const plot = async (element: HTMLElement) => {
+    Object.assign(element, {on: (name: string, handler: (event: unknown) => void) => {events[name] = handler}})
+  }
+  vi.mocked(Plotly.newPlot).mockImplementationOnce(plot).mockImplementationOnce(plot)
+  const files: Record<string, string> = {
+    matrix: '\t001\t1\tcase:3\n001\t1\t0.5\t0\n1\t0.5\t1\t0\ncase:3\t0\t0\t1\n',
+    mds: JSON.stringify({points: ids.map((id, x) => ({id, x, y: 1}))}),
+    graph: JSON.stringify({elements: {nodes: ids.map(id => ({data: {id}})), edges: [{data: {source: '1', target: 'case:3', weight: 0}}]}}),
+  }
+  vi.mocked(api.download).mockImplementation(async (_, id) => ({text: async () => files[id]} as Blob))
+  vi.mocked(api.inspect).mockResolvedValue({metric: 'jaccard', neighbors: [], records: 3, score: .5})
+  const artifacts = [...job.result!.artifacts, {id: 'matrix', filename: 'matrix.txt', kind: 'txt', mediaType: 'text/plain', bytes: 42}]
+  render(<Results job={{...job, result: {artifacts, warnings: []}}} onReuse={vi.fn()} onSave={vi.fn()}/>)
+  await waitFor(() => expect(events.plotly_click).toBeDefined())
+  act(() => events.plotly_click({points: [{pointNumber: [0, 1]}]}))
+  await waitFor(() => expect(api.inspect).toHaveBeenCalledWith('one', ['001', '1']))
+  fireEvent.click(screen.getByRole('button', {name: 'MDS'}))
+  await waitFor(() => expect(Plotly.restyle).toHaveBeenCalledWith(expect.anything(), {selectedpoints: [[0, 1]]}))
+  act(() => events.plotly_selected({points: [...ids, '1'].map(customdata => ({customdata}))}))
+  expect(screen.getByText('3 selected records')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'Network'}))
+  await waitFor(() => expect(cytoscape).toHaveBeenCalled())
+  expect(screen.getByText('3 selected records')).toBeInTheDocument()
+  const graph = vi.mocked(cytoscape).mock.results[0].value
+  act(() => graph.on.mock.calls[0][2]({target: {data: () => ({source: '1', target: 'case:3', weight: 0})}}))
+  await waitFor(() => expect(api.inspect).toHaveBeenLastCalledWith('one', ['1', 'case:3']))
+})
+
 it('opens a Cytoscape network with metric-aware controls', async () => {
   render(<Results job={job} onReuse={vi.fn()} onSave={vi.fn()}/> )
   fireEvent.click(screen.getByRole('button', {name: 'Network'}))

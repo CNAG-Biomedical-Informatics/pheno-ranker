@@ -6,6 +6,7 @@ slug: "/cohort"
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import DesktopScreenshot from '@site/src/components/DesktopScreenshot';
 
 _Cohort mode_ performs an all-vs-all comparison of records in one or more cohorts. Each record is flattened, encoded as a binary vector, and compared with either [Hamming distance](https://en.wikipedia.org/wiki/Hamming_distance) or the [Jaccard index](https://en.wikipedia.org/wiki/Jaccard_index).
 
@@ -43,8 +44,8 @@ Both interfaces calculate the same pairwise scores for the same inputs and setti
 3. Choose the **Metric** under **Customize analysis**. Under **Output options**, choose the matrix format, graph export, and projection.
 4. Select **Run analysis**, then open the completed run to explore **Heatmap**, **MDS**, **Network**, or **Output files**.
 
-For a saved dense matrix, **Add projection** creates an MDS or UMAP run without
-repeating the pairwise comparisons. Use **Expand** to view a plot at full size.
+If MDS is already available, choose **Add UMAP plot**. Both plots use the
+same dense matrix without repeating the pairwise comparisons. Use **Expand** to view a plot at full size.
 See the [Desktop guide](/desktop#explore-results) for the result viewer.
 
 </TabItem>
@@ -64,9 +65,38 @@ See the [CLI Reference](/usage) for all options.
 
 ## Read the Results
 
+:::info[How does the Inspector find nearest neighbors?]
+Select a record in any cohort view. The **Inspector** reads its scores from the
+**saved comparison matrix**, not the distances between points on screen. It
+excludes the selected record and lists up to **10 neighbors**, starting with
+the lowest Hamming distances or the highest Jaccard similarities. Ties follow
+the order of records in the matrix.
+
+The heatmap shows the dense matrix, MDS and UMAP show saved coordinates, and
+the network shows exported edges. Changing the projection or filtering edges
+does **not** change the neighbors or pair scores. For Matrix Market output,
+the Inspector reads the symmetric matrix and treats omitted entries as zero.
+:::
+
 Each matrix cell compares two records. Lower Hamming distances mean fewer
 differences; higher Jaccard similarities mean a larger proportion of shared
 variables. The matrix is symmetric, with self-comparisons on the diagonal.
+
+In Desktop, select **Heatmap > Cluster rows and columns** to group similar
+records on both axes. The trees show average-linkage clustering: the distance
+between two groups is the mean distance across all pairs with one record in
+each group. Desktop uses Hamming distance or `1 - Jaccard similarity`.
+The cell values and saved matrix do not change.
+
+Select a cell off the diagonal to compare two profiles. With intermediate
+files retained, the **Inspector** divides the number of shared variables by
+each profile's total. It counts each variable once, even when weighted, and
+excludes zero-weight variables. Filtering the term list does not change these
+percentages.
+
+<DesktopScreenshot name="desktop-clustered.png" alt="Clustered heatmap and Inspector showing 73 shared variables for two example records">
+  The 73 shared variables cover 97.3% of profile A (73 of 75) and 94.8% of profile B (73 of 77).
+</DesktopScreenshot>
 
 Heatmaps show the matrix values. MDS and UMAP summarize relationships in two
 dimensions, so visible distances are an approximation. Networks show the

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import warnings
 
 
 MDS_LIMIT = 10500
@@ -98,8 +99,14 @@ def projection(matrix_path, metric, method="mds", output=None, limit=None,
             from umap import UMAP
             neighbours = min(n_neighbors, count - 1)
             parameters['effective_n_neighbors'] = neighbours
-            coordinates = UMAP(n_components=2, metric='precomputed', n_neighbors=neighbours,
-                               min_dist=min_dist, random_state=seed, n_jobs=1, init='random').fit_transform(distances)
+            # Desktop only projects existing distances; it never inverts the embedding.
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", message=r"^using precomputed metric; inverse_transform will be unavailable$",
+                    category=UserWarning, module=r"^umap\.umap_$",
+                )
+                coordinates = UMAP(n_components=2, metric='precomputed', n_neighbors=neighbours,
+                                   min_dist=min_dist, random_state=seed, n_jobs=1, init='random').fit_transform(distances)
             result['versions']['umap-learn'] = version('umap-learn')
             result['note'] = 'UMAP emphasizes local neighbourhoods; separation between clusters is not a direct measure of original distance.'
         if not np.isfinite(coordinates).all():

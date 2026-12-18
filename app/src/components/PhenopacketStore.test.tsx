@@ -33,7 +33,7 @@ it('uses cached releases offline, searches collections and requires a separate p
   fireEvent.change(await screen.findByLabelText('Find collections'), {target: {value: 'gene_b'}})
   expect(screen.queryByText('GENE_A')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Select matching'}))
-  expect(screen.getByText(/1 collections selected/)).toHaveTextContent('3 records')
+  expect(screen.getByText(/1 collection selected/)).toHaveTextContent('3 records')
   expect(screen.getByText(/select your own target patient/)).toBeInTheDocument()
   expect(api.storeLatest).not.toHaveBeenCalled()
   expect(api.storeDownload).not.toHaveBeenCalled()

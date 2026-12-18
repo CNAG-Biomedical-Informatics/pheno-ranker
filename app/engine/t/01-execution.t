@@ -18,6 +18,22 @@ my ($qr_spec) = grep {$_->{id} eq 'qr-encode'} @{catalog()->{data}};
 ok(!grep({$_->{name} eq 'label-hints'} @{$qr_spec->{options}}), 'PNG creation has no label enrichment option');
 my $tmp = tempdir(CLEANUP=>1);
 {
+    local $ENV{PHENO_RANKER_ROOT} = $tmp;
+    local $ENV{PHENO_RANKER_PYTHON_HELPER} = '';
+    local $ENV{PHENO_RANKER_PYTHON} = '';
+    my $python = sub { (Pheno::Ranker::Desktop::Service::_python())[0] };
+    is($python->(), 'python3', 'source runs without a local environment use PATH');
+    my $venv = path($tmp, 'app', '.venv', $^O eq 'MSWin32' ? ('Scripts', 'python.exe') : ('bin', 'python'));
+    $venv->parent->mkpath;
+    $venv->touch;
+    chmod 0755, "$venv";
+    is(path($python->())->stringify, "$venv", 'source runs discover app virtual environment without activation');
+    $ENV{PHENO_RANKER_PYTHON} = 'chosen-python';
+    is($python->(), 'chosen-python', 'explicit interpreter takes precedence');
+    $ENV{PHENO_RANKER_PYTHON_HELPER} = 'bundled-helper';
+    is_deeply([Pheno::Ranker::Desktop::Service::_python()], ['bundled-helper'], 'installer always uses its frozen helper');
+}
+{
     local $ENV{PHENO_RANKER_SHARE_DIR} = "$tmp/share-override";
     is(system($^X,'-Ilib','-MPheno::Ranker','-e',
         'exit($Pheno::Ranker::share_dir eq $ENV{PHENO_RANKER_SHARE_DIR} ? 0 : 1)'),

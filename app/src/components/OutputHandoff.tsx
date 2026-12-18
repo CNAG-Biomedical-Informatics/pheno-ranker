@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import {useState} from 'react'
+import Modal from './Modal'
 import type { Operation, OutputFile } from '../types'
 export default function OutputHandoff({artifact, operations, onUse, onClose}: {
   artifact: OutputFile; operations: Operation[]
   onUse: (operation: string, role: string) => Promise<void>; onClose: () => void
 }) {
-  const [operation, setOperation] = useState('cohort')
-  const [role, setRole] = useState('reference')
+  const initial = operations.find(item => item.id === 'cohort') || operations[0]
+  const [operation, setOperation] = useState(initial?.id ?? '')
+  const [role, setRole] = useState(initial?.input.files[0]?.name ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const dialog = useRef<HTMLDialogElement>(null)
   const spec = operations.find(item => item.id === operation)
-  useEffect(() => {dialog.current?.showModal()}, [])
-  return <dialog ref={dialog} className="project-modal" onCancel={event => {event.preventDefault(); if (!busy) onClose()}}>
-    <h2>Use output in another operation</h2><p>{artifact.filename}</p>
+  return <Modal title="Use output in another operation" onClose={onClose} busy={busy} className="handoff-modal">
+    <p className="modal-filename">{artifact.filename}</p>
     <label>Operation <select value={operation} disabled={busy} onChange={event => {
       const id = event.target.value; setOperation(id); setRole(operations.find(item => item.id === id)?.input.files[0]?.name || '')
     }}>{operations.filter(item => item.input.files.length).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
@@ -21,7 +21,7 @@ export default function OutputHandoff({artifact, operations, onUse, onClose}: {
     </select></label>
     <p className="muted">This selects the existing output file. It does not move or alter it.</p>
     {error && <p role="alert">{error}</p>}
-    <button disabled={busy || !role} onClick={async () => {setBusy(true); try {await onUse(operation, role); onClose()} catch (reason) {setError(String(reason)); setBusy(false)}}}>Use selected output</button>
-    <button disabled={busy} onClick={onClose}>Cancel</button>
-  </dialog>
+    <div className="modal-actions"><button className="primary" disabled={busy || !role} onClick={async () => {setBusy(true); try {await onUse(operation, role); onClose()} catch (reason) {setError(String(reason)); setBusy(false)}}}>Use selected output</button>
+      <button disabled={busy} onClick={onClose}>Cancel</button></div>
+  </Modal>
 }

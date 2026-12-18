@@ -27,3 +27,15 @@ export default function OutputFiles({artifacts, selected, onSelect}: {
     </details>}
   </aside>
 }
+
+export function CompactFilePicker({artifacts, selected, onSelect}: {
+  artifacts: OutputFile[]; selected: string; onSelect: (id: string) => void
+}) {
+  const options = (advanced: boolean) => artifacts.filter(file => isAdvancedOutput(file) === advanced)
+    .map(file => <option key={file.id} value={file.id}>{file.filename}</option>)
+  return <select className="compact-file-picker" aria-label="Patient output file" value={selected}
+    onChange={event => onSelect(event.target.value)}>
+    <optgroup label="Main results">{options(false)}</optgroup>
+    {artifacts.some(isAdvancedOutput) && <optgroup label="Advanced files">{options(true)}</optgroup>}
+  </select>
+}

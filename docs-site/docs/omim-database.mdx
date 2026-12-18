@@ -7,26 +7,44 @@ slug: "/omim-database"
 
 
 import CytoscapeGraph from '@site/src/components/CytoscapeGraph';
+import DesktopScreenshot from '@site/src/components/DesktopScreenshot';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
 # Using `Pheno-Ranker` with OMIM Data
 
-This guide explains how to use `Pheno-Ranker` with data from the [OMIM Database](https://omim.org).
+Which [OMIM](https://omim.org) disease profiles share the most phenotypic
+features with a patient? Does the largest number of matches always give the
+highest Jaccard similarity?
 
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">
-In the Desktop app, open **New analysis** and choose **Patient ranking** or
-**Cohort comparison**. Open **Use cases**, select **OMIM disease
-profiles** or **ORPHA disease profiles**, then click **Load use case**.
-Review the settings before clicking **Run analysis**. All inputs are bundled;
-no download is needed.
 
-Patient mode loads the published patient `PMID_35344616_A2` and ranks diseases
-using phenotypic features and Jaccard similarity. Cohort mode compares all disease
-profiles using phenotypic features and Hamming distance. Full-cohort runs may take
-several minutes; large-result safeguards may omit graph and MDS previews.
-These examples demonstrate similarity analysis, not clinical diagnosis.
+1. Select **Patient ranking > Use cases > OMIM disease profiles**.
+2. Select **Load use case**, then **Run analysis**. The patient
+   `PMID_35344616_A2` and reference profiles are bundled with Desktop.
+3. Open the completed run and compare the first and third rows. Select a
+   reference ID and check **Shared terms only** to see the matching features.
+
+<DesktopScreenshot name="desktop-omim.png" alt="OMIM ranking for PMID_35344616_A2, showing 25 shared terms in the first row and 31 in the third">
+  The ranking uses Jaccard similarity, not the number of matches alone.
+</DesktopScreenshot>
+
+**Why does a partial match rank first?** In this example, `OMIM:180700`
+shares 25 of the patient's 31 features. The two profiles contain 77 distinct
+features between them, so Jaccard similarity is **25/77 = 0.325**.
+`OMIM:268310` matches all 31, but the union contains 107 features:
+**31/107 = 0.290**. Select **Details** for the counts behind each score.
+
+Try **ORPHA disease profiles** to rank a different reference set against the
+same patient. The external-link icon in a pair comparison opens the disease
+entry in OMIM or Orphanet. These rankings describe similarity, not a diagnosis.
+
+**To compare diseases with each other**, choose **Cohort comparison** before
+loading the use case. Desktop calculates Hamming distances between all profiles.
+This can take several minutes. Select a point on **MDS** to inspect its nearest
+neighbors in the original matrix.
+
 </TabItem>
 <TabItem value="cli" label="CLI">
 

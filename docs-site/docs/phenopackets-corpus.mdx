@@ -6,10 +6,13 @@ slug: "/phenopackets-corpus"
 
 
 import CytoscapeGraph from '@site/src/components/CytoscapeGraph';
+import DesktopScreenshot from '@site/src/components/DesktopScreenshot';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Here we will describe how to use `Pheno-Ranker` with the data from the recently published [Phenopacket Corpus](https://www.cell.com/hgg-advances/fulltext/S2666-2477(24)00111-8).
+Do patients from the same [Phenopacket Corpus](https://www.cell.com/hgg-advances/fulltext/S2666-2477(24)00111-8)
+collection have similar phenotypic features? Compare three collections as one
+cohort, then check whether each patient's closest neighbors come from the same collection.
 
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">
@@ -17,10 +20,22 @@ Here we will describe how to use `Pheno-Ranker` with the data from the recently 
 1. Select **Cohort comparison > Use cases > Phenopacket Store collections**.
 2. Select **Check latest release**, then download it. Downloaded releases remain
    available offline.
-3. Select the collections to compare and choose **Load as one cohort**. Their
-   individual Phenopackets are combined into one reference dataset.
-4. Select **Run analysis** and explore the projection or other available results.
-   Collection labels colour the plots; they are not included in similarity scores.
+3. Search for **AIRE**, **BRD4**, and **SOCS1**. Select each collection, then
+   choose **Load as one cohort** to combine the individual Phenopackets.
+4. Select **Run analysis**, open **MDS**, and select a point. The **Inspector**
+   lists the nearest records by Hamming distance. Select a neighbor to see the
+   features shared by the two records.
+
+<DesktopScreenshot name="desktop-store.png" alt="MDS plot of AIRE, BRD4 and SOCS1 with a record selected and its nearest neighbors listed">
+  Release 0.1.20 contained 55 records across these three collections.
+  Counts may change between releases.
+</DesktopScreenshot>
+
+The colors identify collections; **collection names do not affect the scores**.
+Use the [original matrix distances](/cohort#read-the-results) in the Inspector
+to check an apparent match on the plot. To study a group separately, select
+**Lasso**, draw around the points, then choose **Extract subcohort** and
+**Use in analysis**.
 
 For patient ranking, use the same collection selection and supply your own target
 patient. Plot availability depends on the selected cohort size and viewer limits.

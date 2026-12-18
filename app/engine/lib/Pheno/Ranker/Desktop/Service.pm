@@ -79,6 +79,8 @@ sub catalog {
             option('allow-large-graph','Allow large graph export (risk of exhausting RAM)','boolean'),
             option('graph-min-weight','Minimum edge weight','number'),option('graph-max-weight','Maximum edge weight','number'),
             projection_options(),option('mds','Legacy MDS setting','boolean')]},
+        {id=>'subcohort',label=>'Extract subcohort',description=>'Extract selected source records from a completed cohort.',files=>[@input],
+            options=>[option('source-run','Source run','string'),option('records','Selected records','integer',minimum=>1)]},
         {id=>'projection',label=>'Projection',description=>'Create another projection from a completed cohort matrix.',files=>[file_role('matrix','Source matrix',1,0,['.txt'])],options=>[
             projection_options(),option('metric','Source metric','select',values=>[qw(hamming jaccard)]),option('source-run','Source run','string')]},
         {id=>'csv',label=>'CSV / TSV preparation',description=>'Convert categorical tables and generate ranking configuration.',files=>[file_role('source','CSV or TSV',1,0,['.csv','.tsv'])],options=>[
@@ -212,7 +214,10 @@ sub _run_command {
 sub _python {
     my $binary=$ENV{PHENO_RANKER_PYTHON_HELPER};
     return ($binary) if $binary;
-    return ($ENV{PHENO_RANKER_PYTHON} || 'python3',catfile(root(),'app','engine','python','worker.py'));
+    # A source checkout may be launched without activating its virtual environment.
+    my $venv = catfile(root(), 'app', '.venv', $^O eq 'MSWin32' ? ('Scripts', 'python.exe') : ('bin', 'python'));
+    my $python = $ENV{PHENO_RANKER_PYTHON} || (-f $venv && -x $venv ? $venv : 'python3');
+    return ($python, catfile(root(), 'app', 'engine', 'python', 'worker.py'));
 }
 sub _projection_command {
     my ($method,$matrix,$metric,$options,$limits)=@_;
@@ -282,6 +287,11 @@ sub execute_files {
                     eval {_run_command($dir,@{$commands[-1]}); 1} or push @warnings,"Projection failed; comparison outputs are complete: $@";
                 } else { push @{$safety->{notes}},'Projection omitted: a dense matrix is required; Matrix Market output remains complete.' }
             }
+        } elsif ($operation eq 'subcohort') {
+            require Pheno::Ranker::Desktop::Subcohort;
+            die "Select records in a completed cohort first.\n" unless $delivery->{selection};
+            $progress->('Checking source files and extracting selected records');
+            Pheno::Ranker::Desktop::Subcohort::extract($files,$delivery->{selection},$dir);
         } elsif ($operation eq 'projection') {
             my $method=$options->{projection} || 'mds';
             die "Choose MDS or UMAP\n" if $method eq 'none';

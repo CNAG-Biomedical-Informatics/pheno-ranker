@@ -25,9 +25,11 @@ BEGIN {
 
 use Pheno::Ranker::Desktop::Service qw(catalog health);
 use Pheno::Ranker::Desktop::Beacon qw(import_individuals discover_filters);
-use Pheno::Ranker::Desktop::PhenopacketStore qw(cached_releases latest_release download_release merge_collections);
+use Pheno::Ranker::Desktop::PhenopacketStore qw(cached_releases);
 use Pheno::Ranker::Desktop::CsvPreview qw(preview_csv);
 use Pheno::Ranker::Desktop::Jobs;
+use Pheno::Ranker::Desktop::Exploration;
+use Pheno::Ranker::Desktop::SavedInputs ();
 use Mojo::Util qw(secure_compare);
 use Mojo::File ();
 use Mojo::JSON qw(decode_json false);
@@ -136,30 +138,34 @@ post '/api/beacon/import' => sub {
 };
 
 # Use a separate executable, not fork emulation, so this also works on Windows.
-my %store_workers;
+my %task_workers;
 END {
-    for my $pid (keys %store_workers) {kill 'TERM',$pid; waitpid($pid,0)}
+    local $?;
+    for my $pid (keys %task_workers) {kill 'TERM',$pid; waitpid($pid,0)}
 }
-sub store_call {
+sub task_call {
     my ($c,$operation,$request,$finish)=@_;
-    return render_error($c,409,'store_busy','A Phenopacket Store operation is already running') if keys %store_workers;
-    my $temp=Path::Tiny::path(tempdir('store-task-XXXXXXXX',DIR=>$jobs->{root},CLEANUP=>1));
+    my $type = $operation eq 'inspect' || $operation eq 'verify' ? 'inspection' : 'store';
+    my $active = grep {$_ eq $type} values %task_workers;
+    return render_error($c,409,'store_busy','A Phenopacket Store operation is already running') if $type eq 'store' && $active;
+    return render_error($c,409,'inspection_busy','Wait for the previous file reads to finish.') if $active >= 4;
+    my $temp=Path::Tiny::path(tempdir('desktop-task-XXXXXXXX',DIR=>$jobs->{root},CLEANUP=>1));
     $temp->child('request.json')->spew_raw(Mojo::JSON::encode_json({operation=>$operation,root=>$jobs->{root},request=>$request}));
     my ($stdin,$stdout,$stderr)=(gensym(),gensym(),gensym());
-    my $pid=eval {open3($stdin,$stdout,$stderr,$^X,catfile($API_DIR,'store-worker.pl'),"$temp")};
-    return render_error($c,500,'store_error','Cannot start download worker') unless $pid;
+    my $pid=eval {open3($stdin,$stdout,$stderr,$^X,catfile($API_DIR,'task-worker.pl'),"$temp")};
+    return render_error($c,500,"${type}_error",'Cannot start background worker') unless $pid;
     close $stdin;
-    $store_workers{$pid}=1;
+    $task_workers{$pid}=$type;
     $c->render_later;
     $c->inactivity_timeout(600);
     my $timer;
-    $timer=Mojo::IOLoop->recurring(0.2=>sub {
+    $timer=Mojo::IOLoop->recurring(0.05=>sub {
         return if waitpid($pid,WNOHANG)==0;
-        Mojo::IOLoop->remove($timer); delete $store_workers{$pid};
+        Mojo::IOLoop->remove($timer); delete $task_workers{$pid};
         close $stdout; close $stderr;
         my $result=eval {Mojo::JSON::decode_json($temp->child('result.json')->slurp_raw)};
         $temp->remove_tree;
-        return render_error($c,422,'store_error',($result && $result->{error}) || 'Phenopacket Store worker stopped unexpectedly') unless $result && $result->{ok};
+        return render_error($c,422,"${type}_error",($result && $result->{error}) || 'Background worker stopped unexpectedly') unless $result && $result->{ok};
         job_call($c,sub {$finish ? $finish->($result->{data}) : $result->{data}});
     });
 }
@@ -167,15 +173,15 @@ get '/api/phenopacket-store/cached' => sub {
     my $c=shift; job_call($c,sub {cached_releases($jobs->{root})});
 };
 post '/api/phenopacket-store/latest' => sub {
-    my $c=shift; store_call($c,'latest',{});
+    my $c=shift; task_call($c,'latest',{});
 };
 post '/api/phenopacket-store/download' => sub {
     my $c=shift; my $request=$c->req->json || {};
-    store_call($c,'download',$request);
+    task_call($c,'download',$request);
 };
 post '/api/phenopacket-store/import' => sub {
     my $c=shift; my $request=$c->req->json;
-    store_call($c,'import',$request,sub {
+    task_call($c,'import',$request,sub {
         my ($result)=@_;
         my $file=$jobs->register_file(delete $result->{path});
         $jobs->{project_owned}{$file->{id}}=1;
@@ -212,6 +218,17 @@ post '/api/projects/local/:operation' => sub {
     });
 };
 post '/api/jobs' => sub { my $c=shift; job_call($c,sub {$jobs->submit($c->req->json)},202) };
+post '/api/jobs/:id/setup' => sub {
+    my $c = shift;
+    my $body = $c->req->json;
+    return render_error($c,422,'invalid_request','Only a saved run ID is accepted.')
+        unless ref($body) eq 'HASH' && !keys %$body;
+    my ($source, $files) = eval { Pheno::Ranker::Desktop::SavedInputs::prepare($jobs, $c->param('id')) };
+    return render_error($c,422,'invalid_request',"$@") unless $source;
+    task_call($c, 'verify', $files, sub {
+        Pheno::Ranker::Desktop::SavedInputs::grant($jobs, $source, $files);
+    });
+};
 post '/api/jobs/:id/projections' => sub {
     my $c=shift;
     job_call($c,sub {
@@ -263,6 +280,12 @@ post '/api/jobs/preflight' => sub {
 };
 get '/api/jobs/:id' => sub { my $c=shift; job_call($c,sub {$jobs->status($c->param('id'))}) };
 get '/api/jobs/:id/log' => sub { my $c=shift; job_call($c,sub {$jobs->log_preview($c->param('id'))}) };
+post '/api/jobs/:id/inspect' => sub {
+    my $c=shift;
+    my $request=eval {Pheno::Ranker::Desktop::Exploration::request($jobs,$c->param('id'),$c->req->json)};
+    return render_error($c,422,'invalid_request',"$@") if $@;
+    task_call($c,'inspect',$request);
+};
 post '/api/jobs/:id/alignment' => sub {
     my $c=shift;
     job_call($c,sub {$jobs->pair_alignment($c->param('id'), ($c->req->json || {})->{reference})});

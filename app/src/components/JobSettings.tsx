@@ -43,13 +43,14 @@ export default function JobSettings({onChange}: {onChange?: (settings: Scheduler
             .map(value => <option key={value} value={value}>{value}{value === 1 ? ' (default)' : ''}</option>)}
         </select>
       </label> : !error && <p role="status">Loading job settings...</p>}
-      <p id="job-settings-help">{settings && <>Up to {settings.maxAllowedConcurrentJobs} jobs at once on this device. </>}Running more jobs uses more memory.</p>
+      {settings && <p id="job-settings-help">{settings.maxAllowedConcurrentJobs === 1
+        ? 'This device runs one job at a time.'
+        : `Up to ${settings.maxAllowedConcurrentJobs} jobs at once on this device. Running more jobs uses more memory.`}</p>}
       {settings && <section aria-label="Default results folder"><h3>Default results folder</h3>
         <p className="output-path">{settings.defaultOutputFolder || settings.managedOutputRoot || 'Application-managed run folder'}</p>
         <button disabled={saving} onClick={() => void changeFolder()}><FolderOpen/>Choose results folder</button>
         {settings.defaultOutputFolder && <button disabled={saving} onClick={() => void changeFolder(true)}>Use application folder</button>}
-        <p>Remembered on this device. Each new run gets a separate subfolder. A folder chosen in Setup overrides this default.</p>
-        <p>Existing and queued runs stay where they are. Internal metadata and temporary processing remain in the application data folder.</p>
+        <p>Each new run gets its own folder. Override it in Setup. Existing and queued runs stay in place.</p>
       </section>}
       {settings && <LimitSettings settings={settings} disabled={saving} onBusy={setSaving} onSaved={receive}/>}
       {saving && <p role="status">Saving job settings...</p>}

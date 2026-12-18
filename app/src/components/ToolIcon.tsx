@@ -1,8 +1,9 @@
-import { ArrowLeftRight, ChartColumn, ChartScatter, FileText, FlaskConical, QrCode, ScanLine, Sheet, UserRound, UsersRound, Wrench } from 'lucide-react'
+import { Group, ArrowLeftRight, ChartColumn, ChartScatter, FileText, FlaskConical, QrCode, ScanLine, Sheet, UserRound, UsersRound, Wrench } from 'lucide-react'
 
 const icons = {
   cohort: UsersRound,
   projection: ChartScatter,
+  subcohort: Group,
   simulate: FlaskConical,
   csv: Sheet,
   summary: ChartColumn,

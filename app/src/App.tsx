@@ -2,17 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
-import { Plus, Search, PanelLeftClose, PanelLeftOpen, Settings, BookOpen, Ellipsis, Trash2, Play, X, Check, Pencil, FolderOpen, FlaskConical, QrCode, FileText, UserRound, UsersRound, ArrowLeftRight, RotateCcw } from 'lucide-react'
+import { Plus, Search, PanelLeftClose, PanelLeftOpen, Settings, BookOpen, Ellipsis, Trash2, Play, X, Check, Pencil, FolderOpen, FlaskConical, QrCode, FileText, UserRound, UsersRound, ArrowLeftRight, RotateCcw, SlidersHorizontal, ChartColumn, History, ChevronDown, Columns2 } from 'lucide-react'
 import * as api from './api'
-import { confirmAction, finishQuit, openExternal, projectFile, revealRun, selectPaths } from './desktop'
+import { confirmAction, finishQuit, openExternal, projectFile, reloadInterface, revealRun, selectPaths } from './desktop'
 import type { FileDefinition, FileHandle, Job, Operation, OutputFile, Project, SafetyAssessment } from './types'
 import ConversionOptions from './components/ConversionOptions'
 import JobSettings from './components/JobSettings'
 import Results from './components/Results'
+import ExportReport from './components/ExportReport'
+import CompareRuns from './components/CompareRuns'
+import {comparable, nameOf} from './comparison'
+import HeatmapPalette from './components/HeatmapPalette'
+import {ExplorationContext, useExplorationState} from './exploration'
 import QrResults from './components/QrResults'
 import RunProjections from './components/RunProjections'
 import OutputHandoff from './components/OutputHandoff'
 import YamlEditor from './components/YamlEditor'
+import defaultConfig from '../../share/conf/config.yaml?raw'
 import BeaconImport from './components/BeaconImport'
 import AnalysisSettings from './components/AnalysisSettings'
 import ToolsMenu from './components/ToolsMenu'
@@ -22,34 +28,53 @@ import RunStatus from './components/RunStatus'
 import RunInputs from './components/RunInputs'
 import InputSource, { type InputSourceKind } from './components/InputSource'
 import RunOutputPicker from './components/RunOutputPicker'
-import UseCaseExamples, { useCases, useCaseOptions, type UseCaseId } from './components/UseCaseExamples'
+import UseCaseExamples, { useCaseOptions, type UseCaseId } from './components/UseCaseExamples'
 import RunDetails from './components/RunDetails'
+import About from './components/About'
 import DeleteRuns from './components/DeleteRuns'
-import { runActions, type RunAction } from './handoffs'
+import { acceptsOutput, compatibleOperations, sourceRunName, runActions, type RunAction } from './handoffs'
 import './ranker.css'
 import { toolInputSummary } from './inputSummary'
 import { missingAnalysisInputs } from './inputReadiness'
 import {LimitsContext, defaultLimits} from './limits'
 
 const active = (job: Job) => ['queued', 'running', 'cancelling'].includes(job.status)
+function setupOptions(operation: string, values: Record<string, unknown>) {
+  if (operation !== 'cohort' || values.projection !== undefined || values.mds === undefined) return values
+  return {...values, projection: values.mds ? 'mds' : 'none'}
+}
 const logo = new URL('../../docs-site/static/img/iconhex.svg', import.meta.url).href
 export default function App() {
+  const exploration = useExplorationState()
   const [catalog, setCatalog] = useState<Operation[]>([])
   const [operation, setOperation] = useState('cohort')
   const [files, setFiles] = useState<Record<string, FileHandle[]>>({})
-  const [inputSource, setInputSource] = useState<InputSourceKind>('files')
+  const [inputSource, setInputSource] = useState<InputSourceKind>('examples')
+  const [useCase, setUseCase] = useState<UseCaseId | 'store'>('omim')
   const [setupRevision, setSetupRevision] = useState(0)
   const [options, setOptions] = useState<Record<string, unknown>>({})
   const [runs, setRuns] = useState<Job[]>([])
   const historyRevision = useRef(0)
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('setup')
+  const previousTab = useRef('setup')
+  function openSettings() {
+    if (tab !== 'settings') previousTab.current = tab
+    setTab('settings')
+  }
+  function closeSettings() {
+    setTab(run ? previousTab.current : 'setup')
+  }
   const [navigation, setNavigation] = useState(true)
+  const [runsOpen, setRunsOpen] = useState(() => localStorage.getItem('ranker-history') !== 'closed')
   const [runQuery, setRunQuery] = useState('')
   const [runFilter, setRunFilter] = useState('all')
   const [runMenu, setRunMenu] = useState('')
+  const [restoring, setRestoring] = useState('')
   const [renaming, setRenaming] = useState('')
   const [runName, setRunName] = useState('')
+  const [about, setAbout] = useState(false)
+  const workspace = useRef<HTMLDivElement>(null)
   const [deleteRequest, setDeleteRequest] = useState<{item?: Job}>()
   const drafts = useRef<Record<string, {files: Record<string, FileHandle[]>; options: Record<string, unknown>}>>({})
   const resultsPanel = useRef<HTMLDivElement>(null)
@@ -62,18 +87,21 @@ export default function App() {
   const projectName = project?.filename.replace(/\.phenoranker$/i, '') || 'Untitled project'
   const [destination, setDestination] = useState<FileHandle>()
   const [outputDefaults, setOutputDefaults] = useState<api.JobSettings>()
-  const [editor, setEditor] = useState<{role: string; text: string}>()
+  const [editor, setEditor] = useState<{role: string; original: string; text: string; filename: string}>()
   const [handoff, setHandoff] = useState<OutputFile>()
   const [beaconImport, setBeaconImport] = useState(false)
   const [theme, setTheme] = useState(localStorage.getItem('ranker-theme') || 'system')
   const spec = catalog.find(item => item.id === operation)
   const run = runs.find(item => item.id === selected)
-  const label = (id: string) => catalog.find(item => item.id === id)?.label || id
+  const alternatives = comparable(run) ? runs.filter(other => other.id !== run.id && other.conversion === run.conversion && comparable(other)) : []
+  const browsing = tab === 'results' || tab === 'compare'
+  const label = (job: Job) => job.conversion === 'projection' ? (job.options.projection === 'umap' ? 'UMAP plot' : 'MDS plot')
+    : catalog.find(item => item.id === job.conversion)?.label || job.conversion
   const isAnalysis = ['patient', 'cohort'].includes(operation)
   const missingInputs = isAnalysis ? missingAnalysisInputs(operation, files)
     : (spec?.input.files || []).filter(role => role.required && !files[role.name]?.length).map(role => role.label)
   const visibleRuns = runs.filter(item => (runFilter === 'all' || (runFilter === 'active' ? active(item) : item.status === runFilter)) &&
-    [item.name, label(item.conversion), item.id, item.status, ...item.sources, new Date(item.created * 1000).toLocaleString()].join(' ').toLowerCase().includes(runQuery.trim().toLowerCase()))
+    [item.name, label(item), item.id, item.status, ...item.sources, new Date(item.created * 1000).toLocaleString()].join(' ').toLowerCase().includes(runQuery.trim().toLowerCase()))
   const menu = useRef<(name: string) => Promise<void>>(async () => {})
 
   useEffect(() => {
@@ -91,9 +119,31 @@ export default function App() {
     return () => {current = false; clearTimeout(timer); void listening.then(unlisten => unlisten())}
   }, [])
   useEffect(() => {
+    // Keep browser navigation out of the webview. Edit and View provide native actions.
+    const hideBrowserMenu = (event: MouseEvent) => event.preventDefault()
+    const guardBrowserReload = (event: KeyboardEvent) => {
+      if (event.key === 'F5' || (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'r') {
+        event.preventDefault()
+        if (event.key === 'F5' && !event.repeat) void menu.current('reload')
+      }
+    }
+    document.addEventListener('contextmenu', hideBrowserMenu)
+    document.addEventListener('keydown', guardBrowserReload)
+    return () => {
+      document.removeEventListener('contextmenu', hideBrowserMenu)
+      document.removeEventListener('keydown', guardBrowserReload)
+    }
+  }, [])
+  useEffect(() => {
+    if (workspace.current) workspace.current.scrollTop = 0
+  }, [tab, selected, operation, setupRevision])
+  useEffect(() => {
+    if (tab === 'compare' && !alternatives.length) setTab(run ? 'results' : 'setup')
+  }, [tab, alternatives.length, run?.id])
+  useEffect(() => {
     if (selected && !runs.some(item => item.id === selected)) {
       setSelected(''); setHandoff(undefined); setRunMenu('')
-      setTab(current => current === 'results' ? 'setup' : current)
+      setTab(current => current === 'results' || current === 'compare' ? 'setup' : current)
     }
   }, [runs, selected])
   useEffect(() => {
@@ -133,6 +183,11 @@ export default function App() {
     delete drafts.current.patient
     delete drafts.current.cohort
   }
+  function changeUseCase(id: UseCaseId | 'store') {
+    setUseCase(id); setFiles({}); setOptions({}); setNotice(''); setError(''); setDirty(true)
+    delete drafts.current.patient
+    delete drafts.current.cohort
+  }
   function resetSetup() {
     if (busy || editor) return
     setFiles({}); setOptions({}); setDestination(undefined); setNotice(''); setError(''); setDirty(true)
@@ -146,7 +201,7 @@ export default function App() {
     const updated = await api.jobs()
     historyRevision.current++
     setRuns(updated); setRunMenu(''); setDirty(true)
-    if (!updated.some(value => value.id === selected)) {setSelected(''); setHandoff(undefined); setTab(current => current === 'results' ? 'setup' : current)}
+    if (!updated.some(value => value.id === selected)) {setSelected(''); setHandoff(undefined); setTab(current => current === 'results' || current === 'compare' ? 'setup' : current)}
     if (!item && (result as {failed: {message: string}[]}).failed.length) throw new Error((result as {failed: {message: string}[]}).failed.map(value => value.message).join('; '))
   }
   async function renameRun(id: string) {
@@ -157,12 +212,13 @@ export default function App() {
   function changeOperation(id: string) {
     if (editor || busy) return
     if (id === operation) {setTab('setup'); return}
+    setNotice('')
     drafts.current[operation] = {files, options}
     setOperation(id); setOptions(drafts.current[id]?.options || {}); setTab('setup'); setDirty(true)
     const roles = catalog.find(item => item.id === id)?.input.files.map(item => item.name) || []
     setFiles(drafts.current[id]?.files || (isAnalysis && ['patient', 'cohort'].includes(id) ? Object.fromEntries(Object.entries(files).filter(([role]) => roles.includes(role))) : {}))
-    if (inputSource === 'examples' && isAnalysis && ['patient', 'cohort'].includes(id)) {
-      setFiles({}); setOptions({})
+    if (['examples', 'use-cases'].includes(inputSource) && isAnalysis && ['patient', 'cohort'].includes(id)) {
+      setFiles({}); setOptions({}); setNotice(''); setError('')
     }
   }
   async function save(as = false): Promise<boolean> {
@@ -184,11 +240,30 @@ export default function App() {
     if (!value) return
     if (!catalog.some(item => item.id === value.settings.conversion)) throw new Error('This project uses an unsupported operation.')
     drafts.current = {}
-    setProject(value.file); setOperation(value.settings.conversion); setOptions(value.settings.conversion === 'cohort' && value.settings.options.projection === undefined && value.settings.options.mds !== undefined
-      ? {...value.settings.options, projection: value.settings.options.mds ? 'mds' : 'none'} : value.settings.options)
-    setFiles(value.files); setDestination(value.destination); setEditor(undefined); setDirty(false); setTab('setup')
+    setProject(value.file); setOperation(value.settings.conversion); setOptions(setupOptions(value.settings.conversion, value.settings.options))
+    setInputSource('files'); setFiles(value.files); setDestination(value.destination); setEditor(undefined); setDirty(false); setTab('setup')
     if (value.missing.length) setError('Reselect missing files: ' + value.missing.map(item => `${item.role}: ${item.path}`).join('; '))
     else setNotice('Project reopened.')
+  }
+  async function rerun(source: Job) {
+    setRestoring(source.id)
+    try {
+      const restored = await api.restoreSetup(source.id)
+      if (operation !== restored.conversion) drafts.current[operation] = {files, options}
+      delete drafts.current[restored.conversion]
+      setOperation(restored.conversion)
+      setFiles(restored.files)
+      setOptions(setupOptions(restored.conversion, restored.options))
+      setDestination(undefined)
+      setInputSource('files')
+      setSelected(source.id)
+      setTab('setup')
+      setDirty(true)
+      setSetupRevision(value => value + 1)
+      setNotice('Setup from ' + nameOf(source) + '. Edit settings, then select Run analysis.')
+    } finally {
+      setRunMenu(''); setRestoring('')
+    }
   }
   async function launch() {
     if (!spec) return
@@ -210,6 +285,9 @@ export default function App() {
       if (!await confirmAction(`Run ${spec.label}`, `${summary}\n\nStart this tool with all selected inputs?`)) return
     }
     const result = await api.submit(request)
+    openCreatedRun(result)
+  }
+  function openCreatedRun(result: Job) {
     setSelected(result.id); setRuns(old => [result, ...old.filter(item => item.id !== result.id)]); setTab('results'); setDirty(true)
     setRunQuery(''); setRunFilter('all')
   }
@@ -222,17 +300,20 @@ export default function App() {
   async function loadUseCase(id: UseCaseId) {
     if (editor) throw new Error('Apply or close the YAML editor before loading a use case.')
     const nextFiles = await api.example(id, operation)
-    const example = useCases[id]
-    drafts.current[operation] = {files, options}
     setFiles(nextFiles); setOptions(useCaseOptions(operation)); setDirty(true)
-    setNotice(`${example.label} loaded. Review the inputs and settings, then run the analysis.`)
   }
   async function useOutput(artifact: OutputFile, operationId: string, role: string, source = run) {
     const run = source
     if (!run) return
     if (editor) throw new Error('Apply or close the YAML editor before reusing an output.')
+    if (!acceptsOutput(run, artifact, operationId, role)) throw new Error('This output is not compatible with that input.')
     const next = catalog.find(item => item.id === operationId)!
     const allowed = next.input.files.map(item => item.name)
+    if (run.conversion === 'subcohort' && ['patient', 'cohort'].includes(operationId) && ['reference', 'target'].includes(role)) {
+      const [action] = runActions(run)
+      if (role !== 'reference' || action?.files.reference[0].id !== artifact.id) throw new Error('Use subcohort.json as a reference cohort.')
+      return prepareAction(run, {...action, operation: operationId})
+    }
     const csvAnalysis = run.conversion === 'csv' && ['patient', 'cohort'].includes(operationId) && ['reference', 'target'].includes(role)
     const retained = csvAnalysis ? {} as Record<string, FileHandle[]> : Object.fromEntries(Object.entries(files).filter(([name]) => allowed.includes(name)))
     const multiple = next.input.files.find(item => item.name === role)?.multiple
@@ -240,42 +321,55 @@ export default function App() {
       const pair = runActions(run).find(action => action.files.reference?.[0]?.id === artifact.id)
       if (!pair) throw new Error('Select the converted JSON with its matching generated configuration, or use the CSV run\'s Use in analysis action.')
       if (!await confirmCsvReplacement()) return
-      retained.config = [await api.reuse(run.id, pair.files.config[0].id)]
+      retained.config = [{...await api.reuse(run.id, pair.files.config[0].id), sourceRun: run.id}]
     }
-    const handle = await api.reuse(run.id, artifact.id)
+    const handle = {...await api.reuse(run.id, artifact.id), sourceRun: run.id}
     updateFiles({...retained, [role]: multiple ? [...retained[role] || [], handle] : [handle]})
     if (operation !== operationId) {drafts.current[operation] = {files, options}; setOptions({})}
+    if (['patient', 'cohort'].includes(operationId)) setInputSource('runs')
     setOperation(operationId); setTab('setup')
-    setNotice(`${handle.filename} selected for ${role}.${run.conversion === 'csv' && ['reference', 'target'].includes(role) && ['patient', 'cohort'].includes(operationId) ? ' Its matching CSV configuration is also selected.' : ''}`)
+    setNotice('')
   }
   async function prepareAction(source: Job, action: RunAction) {
     if (editor) throw new Error('Apply or close the YAML editor before preparing another run.')
     if (source.conversion === 'csv' && ['patient', 'cohort'].includes(action.operation) && !await confirmCsvReplacement()) return
+    if (source.conversion === 'subcohort' && Object.values(files).some(entries => entries.length) &&
+      !await confirmAction('Replace current inputs?', 'Use this subset and its saved configuration instead of the current selection? Previous runs are unchanged.')) return
     const nextFiles: Record<string, FileHandle[]> = {}
     for (const [role, artifacts] of Object.entries(action.files)) {
       nextFiles[role] = []
-      for (const artifact of artifacts) nextFiles[role].push(await api.reuse(source.id, artifact.id))
+      for (const artifact of artifacts) nextFiles[role].push({...await api.reuse(source.id, artifact.id), sourceRun: source.id})
     }
     drafts.current[operation] = {files, options}
     setOperation(action.operation); setFiles(nextFiles); setOptions({}); setTab('setup'); setDirty(true)
     if (['patient', 'cohort'].includes(action.operation)) setInputSource('runs')
-    setNotice(`Inputs selected from ${source.name || label(source.conversion)} (${source.id.slice(0, 8)}). ${action.operation === 'pdf' ? 'Review the BFF/PXF report format, then run.' : action.operation === 'qr-encode' ? 'QR codes will contain the reference records, with their matching global hash retained for decoding.' : 'Review the analysis mode and settings, then run.'}`)
+    setNotice('')
   }
   async function edit(role: string) {
     const source = files[role]?.[0]
-    const preview = source ? await api.request<{text: string; truncated: boolean}>(`/api/inputs/${source.id}/preview`) : {text: '{}\n', truncated: false}
+    if (source?.filename.endsWith('.gz')) throw new Error('Uncompress the YAML file before editing it.')
+    const starter = role === 'config' ? defaultConfig : '# One feature path and integer weight per line.\n# sex.id.NCIT:C20197: 5\n'
+    const preview = source ? await api.request<{text: string; truncated: boolean}>(`/api/inputs/${source.id}/preview`) : {text: starter, truncated: false}
     if (preview.truncated) throw new Error('This file is too large for the editor; edit it externally.')
-    setEditor({role, text: preview.text}); setTab('setup')
+    setEditor({role, original: preview.text, text: preview.text, filename: source?.filename || (role === 'config' ? 'Default configuration' : 'New weights')})
+  }
+  async function closeEditor() {
+    if (!editor || editor.original === editor.text || await confirmAction('Discard edits?', 'Close without applying your YAML changes?')) setEditor(undefined)
   }
   menu.current = async name => perform(async () => {
+    if (editor && !['quit', 'docs', 'github'].includes(name)) return
     if (name === 'save' || name === 'save-as') {await save(name === 'save-as')}
     else if (name === 'open') await openProject()
     else if (name === 'new' || name === 'close-project') {
-      if (await discard()) {drafts.current = {}; setFiles({}); setOptions({}); setProject(undefined); setDestination(undefined); setEditor(undefined); setDirty(false); setTab('setup')}
+      if (await discard()) {drafts.current = {}; setInputSource('examples'); setFiles({}); setOptions({}); setProject(undefined); setDestination(undefined); setEditor(undefined); setDirty(false); setTab('setup')}
     } else if (name === 'run') await launch()
     else if (name === 'cancel' && run && active(run)) await api.cancel(run.id)
     else if (name === 'cancel-pending') await api.request('/api/jobs/cancel-pending', {})
-    else if (name === 'settings') setTab('settings')
+    else if (name === 'about') setAbout(true)
+    else if (name === 'settings') openSettings()
+    else if (name === 'reload') {
+      if (!document.querySelector('dialog[open]') && await discard()) reloadInterface()
+    }
     else if (name === 'toggle-sidebar') setNavigation(current => !current)
     else if (name === 'quit') {
       if (await discard() && (!runs.some(active) || await confirmAction('Running jobs', 'Quit and cancel unfinished jobs?'))) await finishQuit()
@@ -287,9 +381,18 @@ export default function App() {
       setDeleteRequest({})
     }
   })
+  const visibleRoles = !isAnalysis ? spec?.input.files.map(role => role.name) ?? []
+    : ['files', 'runs'].includes(inputSource) ? ['reference', 'target']
+    : inputSource !== 'examples' || files.reference?.length ? ['target'] : []
   const renderInputs = (roles: FileDefinition[]) => roles.map(role => <div key={role.name} className="file-selection">
     <div><strong>{role.label}{role.required ? ' (required)' : ''}</strong>
-      {(files[role.name] || []).map(file => <small key={file.id}>{file.displayPath || file.filename}<button title={`Remove ${file.filename}`} aria-label={`Remove ${file.filename}`} onClick={() => updateFiles({...files, [role.name]: files[role.name].filter(f => f.id !== file.id)})}><X/></button></small>)}
+      {(files[role.name] || []).map(file => {
+        const source = sourceRunName(file, runs)
+        return <small key={file.id} title={file.displayPath}>
+          {file.edited ? file.filename + ' (edited copy)' : source ? <>{file.filename} · {source}</> : file.displayPath || file.filename}
+          <button title={`Remove ${file.filename}`} aria-label={`Remove ${file.filename}`} onClick={() => updateFiles({...files, [role.name]: files[role.name].filter(f => f.id !== file.id)})}><X/></button>
+        </small>
+      })}
     </div>
     {(!isAnalysis || inputSource === 'files' || role.name === 'target' || !['reference', 'target'].includes(role.name)) && <button className={isAnalysis && ['reference', 'target'].includes(role.name) && !files[role.name]?.length ? 'primary' : undefined} disabled={busy || !!editor} aria-label={`Select ${role.label}`} onClick={() => void perform(async () => {const chosen = await selectPaths(false, role.multiple); if (chosen.length) updateFiles({...files, [role.name]: role.multiple ? [...files[role.name] || [], ...chosen] : chosen})})}><FolderOpen/>Select</button>}
     {(!isAnalysis || inputSource === 'runs') && <RunOutputPicker runs={runs} operation={operation} role={role.name} label={role.label} disabled={busy || !!editor} showEmpty={isAnalysis && ['reference', 'target'].includes(role.name)} onUse={(source, artifact) => useOutput(artifact, operation, role.name, source)}/>}
@@ -297,49 +400,75 @@ export default function App() {
   </div>)
   const outputLocation = <>
     <h2>Output location</h2><p className="output-path">{destination?.displayPath || destination?.filename || outputDefaults?.defaultOutputFolder || outputDefaults?.managedOutputRoot || 'Default results folder from Settings'}</p>
-    <p className="muted">{destination ? 'Project / run override' : 'Default from Settings'} · Each run uses a separate subfolder.</p>
     <button onClick={() => void perform(async () => {const chosen = await selectPaths(true); if (chosen[0]) {setDestination(chosen[0]); setDirty(true)}})}><FolderOpen/>Choose folder</button>
     {destination && <button onClick={() => {setDestination(undefined); setDirty(true)}}>Use default</button>}
   </>
   const saveOutput = (artifact: OutputFile) => perform(async () => {
     if (run) await invoke('save_output', {job: run.id, artifact: artifact.id, filename: artifact.filename})
   })
-  const outputPreview = run && <Results key={run.id} job={run} sourceJob={runs.find(item => item.id === run.options['source-run'])} onOpenFolder={() => perform(() => revealRun(run.id))} onReuse={async artifact => {setHandoff(artifact)}} onSave={saveOutput}/>
-  return <LimitsContext.Provider value={outputDefaults?.limits || defaultLimits}><div className="desktop-shell">
-    <header className="desktop-titlebar"><img src={logo} alt="" width="30" height="34"/><strong>Pheno-Ranker</strong><span className="local-note">Local analysis workspace</span></header>
+  const outputPreview = run && <Results key={run.id} operations={catalog} onCreated={openCreatedRun} job={run} sourceJob={runs.find(item => item.id === run.options['source-run'])} onOpenFolder={() => perform(() => revealRun(run.id))} onReuse={async artifact => {setHandoff(artifact)}} onSave={saveOutput}/>
+  return <ExplorationContext.Provider value={exploration}><LimitsContext.Provider value={outputDefaults?.limits || defaultLimits}><div className="desktop-shell">
     <div className="desktop-toolbar" role="toolbar" aria-label="Workspace actions">
+      <strong className="brand"><img src={logo} alt="" width="30" height="32"/>Pheno-Ranker</strong>
       <button title={navigation ? 'Hide navigation' : 'Show navigation'} aria-label={navigation ? 'Hide navigation' : 'Show navigation'} aria-expanded={navigation} aria-controls="run-navigation" onClick={() => setNavigation(value => !value)}>{navigation ? <PanelLeftClose/> : <PanelLeftOpen/>}</button>
       <button disabled={!ready || busy || !!editor} onClick={() => changeOperation(isAnalysis ? operation : 'cohort')}><Plus/>New analysis</button>
-      <ToolsMenu operations={catalog.filter(item => !['patient', 'cohort', 'projection'].includes(item.id))} disabled={!ready || busy || !!editor} onSelect={changeOperation}/>
-      <span className="route-title">{tab === 'settings' ? 'Settings' : tab === 'results' && run ? `${run.name || label(run.conversion)} · ${run.id.slice(0, 8)}` : spec?.label || 'Connecting to engine'}</span>
-      {tab === 'results' && run && active(run) && <button onClick={() => void perform(async () => {await api.cancel(run.id)})}><X/>Cancel run</button>}
-      {tab === 'setup' && <button className={missingInputs.length ? undefined : 'primary'} disabled={!ready || busy || !!editor || missingInputs.length > 0} onClick={() => void perform(launch)}><Play/>{isAnalysis ? 'Run analysis' : 'Run utility'}</button>}
+      <ToolsMenu operations={catalog.filter(item => !['patient', 'cohort', 'projection', 'subcohort'].includes(item.id))} disabled={!ready || busy || !!editor} onSelect={changeOperation}/>
+      <span className="route-title">{tab === 'settings' ? 'Settings' : browsing && run ? `${run.name || label(run)} · ${run.id.slice(0, 8)}` : spec?.label || 'Connecting to engine'}</span>
     </div>
     {error && <div className="desktop-alert" role="alert">{error}<button title="Dismiss error" aria-label="Dismiss error" onClick={() => setError('')}><X/></button></div>}
-    {notice && <div className="desktop-message" role="status">{notice}</div>}
     <div className="desktop-body">
       {navigation && <aside className="workspace-tree" id="run-navigation" aria-label="Run history">
         <div className="workspace-tree-scroll">
-          <div className="runs-heading"><h2>Runs <span>{runs.length}</span></h2><button aria-label="Delete all finished runs" title="Remove finished runs" disabled={busy || !runs.some(item => !active(item))} onClick={() => setDeleteRequest({})}><Trash2/></button></div>
-          <label className="run-search"><Search/><input aria-label="Find runs" placeholder="Find a run..." value={runQuery} onChange={event => setRunQuery(event.target.value)}/></label>
+          <div className="runs-heading">
+            <h2><button className="tree-disclosure" aria-controls="run-groups" aria-expanded={runsOpen} onClick={() => {
+              localStorage.setItem('ranker-history', runsOpen ? 'closed' : 'open')
+              setRunsOpen(!runsOpen)
+            }}>
+              <ChevronDown/><History/>Runs <span>{runs.length}</span>
+              {!runsOpen && runs.some(active) && <small>{runs.filter(active).length} active</small>}
+            </button></h2>
+            <button hidden={!runsOpen} aria-label="Delete all finished runs" title="Remove finished runs" disabled={busy || !runs.some(item => !active(item))} onClick={() => setDeleteRequest({})}><Trash2/></button></div>
+          <div id="run-groups" hidden={!runsOpen}>
+          {!!runs.length && <><div className="run-search"><Search/><input aria-label="Find runs" placeholder="Find a run..." value={runQuery} onChange={event => setRunQuery(event.target.value)}/>{runQuery && <button aria-label="Clear run search" onClick={() => setRunQuery('')}><X/></button>}</div>
           <select className="run-status-filter" aria-label="Filter runs by status" value={runFilter} onChange={event => setRunFilter(event.target.value)}>
             <option value="all">All runs</option><option value="active">Active and queued</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option><option value="interrupted">Interrupted</option>
-          </select>
-          <p className="queue-summary">{runs.filter(item => item.status === 'running' || item.status === 'cancelling').length} running · {runs.filter(item => item.status === 'queued').length} queued</p>
-          {!visibleRuns.length && <p className="run-empty">{runs.length ? 'No matching runs.' : 'Your runs will appear here. Start with an example or your own files.'}</p>}
-          <RunHistory runs={visibleRuns} selected={renaming || (tab === 'results' ? selected : '')} searching={!!runQuery.trim()} finishedCount={runs.filter(item => !active(item)).length}>{item => <div className="run-entry" key={item.id} onKeyDown={event => {if (event.key === 'Escape') {setRunMenu(''); setRenaming('')}}}>
+          </select></>}
+          {runs.some(active) && <p className="queue-summary">{runs.filter(item => item.status === 'running' || item.status === 'cancelling').length} running · {runs.filter(item => item.status === 'queued').length} queued</p>}
+          {!visibleRuns.length && <p className="run-empty">{runs.length ? 'No matching runs.' : 'No runs yet.'}</p>}
+          <RunHistory runs={visibleRuns} selected={renaming || (browsing ? selected : '')} searching={!!runQuery.trim()} finishedCount={runs.filter(item => !active(item)).length}>{item => <div className="run-entry" key={item.id} data-selected={browsing && selected === item.id || undefined} onKeyDown={event => {if (event.key === 'Escape') {setRunMenu(''); setRenaming('')}}}>
             {renaming === item.id ? <form className="run-rename" onSubmit={event => {event.preventDefault(); void perform(() => renameRun(item.id))}}><input autoFocus aria-label="Run name" maxLength={80} value={runName} onChange={event => setRunName(event.target.value)}/><button title="Save name" aria-label="Save name" disabled={busy || !runName.trim()}><Check/></button><button type="button" title="Cancel renaming" aria-label="Cancel renaming" onClick={() => setRenaming('')}><X/></button></form> : <>
-            <button className="tree-run" aria-pressed={tab === 'results' && selected === item.id} onClick={() => {setSelected(item.id); setTab('results'); setRunMenu('')}}>
-            <strong className="run-name"><ToolIcon operation={item.conversion}/><span>{item.name || label(item.conversion)}</span></strong><RunStatus status={item.status}/><small>{new Date(item.created * 1000).toLocaleString()}</small><small>{item.id.slice(0, 8)}{item.queuePosition ? ` / queue ${item.queuePosition}` : ''}</small>
-            </button><button className="run-more" title="Run actions" aria-label={`Actions for ${item.name || label(item.conversion)}`} aria-expanded={runMenu === item.id} onClick={() => setRunMenu(runMenu === item.id ? '' : item.id)}><Ellipsis/></button>
-            {runMenu === item.id && <div className="run-action-menu"><button disabled={busy} onClick={() => {setRenaming(item.id); setRunName(item.name || label(item.conversion)); setRunMenu('')}}><Pencil/>Rename</button><button className="delete-run" disabled={busy || active(item)} onClick={() => setDeleteRequest({item})}><Trash2/>Delete run</button></div>}</>}
+            <button className="tree-run" title={`${item.name || label(item)} · ${item.id.slice(0, 8)} · ${new Date(item.created * 1000).toLocaleString()}`} aria-pressed={browsing && selected === item.id} onClick={() => {setSelected(item.id); setTab('results'); setRunMenu('')}}>
+            <strong className="run-name" title={item.name || label(item)}><ToolIcon operation={item.conversion}/><span>{item.name || label(item)}</span></strong>
+            <small className="run-meta"><RunStatus status={item.status}/>{item.queuePosition ? `#${item.queuePosition}` : null}
+              <time title={new Date(item.created * 1000).toLocaleString()}>{new Date(item.created * 1000).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</time>
+              <span className="visually-hidden">{item.id.slice(0, 8)}</span>
+            </small>
+            </button><button className="run-more" title="Run actions" aria-label={`Actions for ${item.name || label(item)}`} aria-expanded={runMenu === item.id} onClick={() => setRunMenu(runMenu === item.id ? '' : item.id)}><Ellipsis/></button>
+            {runMenu === item.id && <div className="run-action-menu">
+              {item.status === 'completed' && ['cohort', 'patient'].includes(item.conversion) &&
+                <button disabled={busy || !!editor || !ready} onClick={() => void perform(() => rerun(item))}>
+                  <RotateCcw className={restoring === item.id ? 'run-spinner' : undefined}/>{restoring === item.id ? 'Checking inputs...' : 'Rerun with changes'}
+                </button>}
+              <button disabled={busy} onClick={() => {setRenaming(item.id); setRunName(item.name || label(item)); setRunMenu('')}}><Pencil/>Rename</button>
+              <button className="delete-run" disabled={busy || active(item)} onClick={() => setDeleteRequest({item})}><Trash2/>Delete run</button>
+            </div>}</>}
           </div>}</RunHistory>
+          </div>
         </div>
-        <nav className="workspace-nav" aria-label="Application"><button aria-pressed={tab === 'settings'} onClick={() => setTab('settings')}><Settings/>Settings</button><button onClick={() => void menu.current('docs')}><BookOpen/>Documentation</button></nav>
+        <nav className="workspace-nav" aria-label="Application"><button aria-pressed={tab === 'settings'} onClick={openSettings}><Settings/>Settings</button><button onClick={() => void menu.current('docs')}><BookOpen/>Documentation</button></nav>
       </aside>}
       <main className="desktop-content">
-        <nav className="workspace-tabs" aria-label="Workspace views">{['setup', 'results'].map(name => <button key={name} disabled={name === 'results' && !run} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>{name === 'setup' ? 'Setup' : 'Selected run'}</button>)}</nav>
-        <div className="workspace-view">
+        <div className="workspace-heading">
+          <nav className="workspace-tabs" aria-label="Workspace views">
+            {['setup', 'results'].map(name => <button key={name} disabled={name === 'results' && !run} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>{name === 'setup' ? <><SlidersHorizontal/>Setup</> : <><ChartColumn/>Selected run</>}</button>)}
+            {!!alternatives.length && <button aria-current={tab === 'compare' ? 'page' : undefined} onClick={() => setTab('compare')}><Columns2/>Compare runs</button>}
+          </nav>
+          {tab === 'results' && run && active(run) && <button onClick={() => void perform(async () => {await api.cancel(run.id)})}><X/>Cancel run</button>}
+          {tab === 'setup' && <button className={missingInputs.length ? undefined : 'primary'} disabled={!ready || busy || !!editor || missingInputs.length > 0} onClick={() => void perform(launch)}><Play/>{isAnalysis ? 'Run analysis' : 'Run utility'}</button>}
+        </div>
+        <div className="workspace-view" ref={workspace}>
+          {notice && tab === 'setup' && <div className="desktop-message" role="status">{notice}</div>}
+          {tab === 'compare' && run && !!alternatives.length && <CompareRuns key={run.id} job={run} alternatives={alternatives} spec={catalog.find(item => item.id === run.conversion)}/>}
           {tab === 'setup' && spec && <section className="conversion-editor" key={setupRevision}>
             {isAnalysis && <div className="analysis-modes" role="group" aria-label="Analysis mode">{catalog.filter(item => ['cohort', 'patient'].includes(item.id)).sort((a, b) => Number(a.id === 'patient') - Number(b.id === 'patient')).map(item => <button key={item.id} disabled={busy || !!editor} aria-pressed={operation === item.id} onClick={() => changeOperation(item.id)}>
               <span className="analysis-mode-icon" aria-hidden="true">
@@ -348,35 +477,31 @@ export default function App() {
               </span>
               <span><strong>{item.label}</strong><small>{item.id === 'patient' ? 'Rank reference records for a patient' : 'Compare all records across cohorts'}</small></span>
             </button>)}</div>}
-            <div className="conversion-heading"><div><h1>{!isAnalysis && <ToolIcon operation={operation}/>} {spec.label}</h1><p>{spec.description}</p></div>{operation === 'csv' && <button className={files.source?.length ? undefined : 'primary'} disabled={busy || !!editor} onClick={() => void perform(async () => {
+            {!isAnalysis && <div className="conversion-heading"><div><h1><ToolIcon operation={operation}/> {spec.label}</h1>{operation === 'summary' && <p>BFF and PXF records only.</p>}</div>{operation === 'csv' && <button className={files.source?.length ? undefined : 'primary'} disabled={busy || !!editor} onClick={() => void perform(async () => {
               updateFiles(await api.example(operation)); setOptions({separator: ';', 'array-separator': ','})
-              setNotice('CSV example loaded with matching separators. Review the settings, then run the conversion.')
-            })}><FlaskConical/>Load example</button>}{!isAnalysis && <button disabled={busy || !!editor} title="Clear this setup; runs and source files are unchanged" onClick={resetSetup}><RotateCcw aria-hidden="true"/>Reset setup</button>}</div>
+              setNotice('CSV example loaded with matching separators.')
+            })}><FlaskConical/>Load example</button>}<button disabled={busy || !!editor} title="Clear this setup; runs and source files are unchanged" onClick={resetSetup}><RotateCcw aria-hidden="true"/>Reset setup</button></div>}
             {isAnalysis && <InputSource value={inputSource} onChange={changeInputSource} onReset={resetSetup} disabled={busy || !!editor}/>}
-            {isAnalysis && inputSource === 'examples' && <section className="conversion-card" aria-label="Example inputs">
-              <h2>Small example</h2>
-              {operation === 'patient' && <p>The example includes both a target patient and reference records. No files need to be selected manually.</p>}
+            {isAnalysis && inputSource === 'examples' && <section className="conversion-card example-inputs" aria-label="Example inputs">
+              {!files.reference?.length && <span>{operation === 'patient' ? 'Includes a target patient and a reference cohort.' : 'Try a cohort of 36 records.'}</span>}
               <button className={files.reference?.length ? undefined : 'primary'} disabled={busy || !!editor} onClick={() => void perform(async () => {
                 if ((Object.values(files).some(entries => entries.length) || Object.keys(options).length) && !await confirmAction('Load example?', 'Replace the current inputs and settings with this example? Existing runs and original files will not be changed.')) return
-                updateFiles(await api.example(operation)); setOptions({}); setNotice('Example loaded. Review the selected inputs, then run the analysis.')
+                updateFiles(await api.example(operation)); setOptions({})
               })}><FlaskConical/>Load example</button>
             </section>}
-            {isAnalysis && inputSource === 'use-cases' && <UseCaseExamples operation={operation} loadedReference={files.reference?.[0]?.filename} disabled={busy || !!editor} onLoad={id => void perform(() => loadUseCase(id))} onBusy={setBusy} onStoreLoad={(reference, message) => {
+            {isAnalysis && inputSource === 'use-cases' && <UseCaseExamples id={useCase} onChange={changeUseCase} operation={operation} loadedReference={files.reference?.[0]?.filename} disabled={busy || !!editor} onLoad={id => void perform(() => loadUseCase(id))} onBusy={setBusy} onStoreLoad={(reference, message) => {
               setFiles({reference}); setOptions({...useCaseOptions(operation), ...(operation === 'cohort' ? {'cytoscape-json': false} : {})}); setDirty(true)
-              setNotice(`${message} ${operation === 'patient' ? 'Select a target patient, then run the analysis.' : 'Review the settings, then run the analysis.'}`)
+              setNotice(message)
             }}/>}
             {isAnalysis && inputSource === 'beacon' && <button className={files.reference?.length ? undefined : 'primary'} disabled={busy || !!editor} onClick={() => setBeaconImport(true)}><Plus/>Import Beacon v2 reference</button>}
-            {operation !== 'simulate' && (!isAnalysis || Object.values(files).some(entries => entries.length > 0)) && <RunInputs operation={spec} files={files} runs={runs} options={options}/>}
+            {operation !== 'simulate' && Object.values(files).some(entries => entries.length > 0) && <RunInputs visibleRoles={visibleRoles} operation={spec} files={files} runs={runs} options={options}/>}
             {isAnalysis ? <>
-              {(['files', 'runs'].includes(inputSource) || (spec.input.files.some(role => role.name === 'target') && (inputSource !== 'examples' || Object.values(files).some(entries => entries.length > 0)))) && <section className="conversion-card">
-                <h2>{['files', 'runs'].includes(inputSource) ? 'Input data' : 'Target record'}</h2>
-                {renderInputs(spec.input.files.filter(role => ['files', 'runs'].includes(inputSource) ? ['reference', 'target'].includes(role.name) : role.name === 'target'))}
-                {inputSource === 'files' && <p className="muted">Using a precomputed reference? Select it under Advanced settings.</p>}
+              {spec.input.files.some(role => visibleRoles.includes(role.name)) && <section className="conversion-card" aria-label="Input data">
+                {renderInputs(spec.input.files.filter(role => visibleRoles.includes(role.name)))}
               </section>}
               <AnalysisSettings key={`${operation}:${inputSource}:${project?.id || ''}`} operation={spec} files={files} values={options} onChange={value => {setOptions(value); setDirty(true)}}
                 advancedInputs={renderInputs(spec.input.files.filter(role => !['reference', 'target'].includes(role.name)))} outputLocation={outputLocation}/>
             </> : operation === 'simulate' ? <section className="conversion-card">
-              <h2>Simulation settings</h2>
               <ConversionOptions embedded definitions={['number', 'format'].flatMap(name => spec.options.filter(option => option.name === name))} values={options} onChange={value => {setOptions(value); setDirty(true)}}/>
               <details><summary>Advanced settings</summary>
                 <ConversionOptions embedded definitions={spec.options.filter(option => !['number', 'format'].includes(option.name))} values={options} onChange={value => {setOptions(value); setDirty(true)}}/>
@@ -390,41 +515,57 @@ export default function App() {
                 {outputLocation}
               </section>
             </div>}
-            {editor && <section className="conversion-card yaml-editor">
-              <YamlEditor value={editor.text} filename={editor.role} dirty onChange={text => {setEditor({...editor, text}); setDirty(true)}}
-                onValidate={async text => {const handle = await api.request<FileHandle>('/api/mappings', {text}); updateFiles({...files, [editor.role]: [handle]}); setEditor(undefined)}}
-                onSave={text => invoke<string | null>('save_yaml_copy', {text})} />
-              <button onClick={() => setEditor(undefined)}>Close without applying</button>
-            </section>}
           </section>}
           {tab === 'results' && (run ? <section className="output-pane">
-            <div className="pane-heading"><h1>{catalog.find(item => item.id === run.conversion)?.label} results</h1><RunStatus status={run.status}/>
-              {run.directory && <button onClick={() => void perform(() => revealRun(run.id))}>Open output folder</button>}
+            <div className="pane-heading"><h1>{label(run)}{run.status === 'completed' && ' results'}</h1>
+              {run.directory && <button onClick={() => void perform(() => revealRun(run.id))}><FolderOpen/>Open output folder</button>}
             </div>
             {run.message && <pre role="alert">{run.message}</pre>}
             <RunDetails job={run} onShowResults={() => {resultsPanel.current?.scrollIntoView({block: 'start'}); resultsPanel.current?.focus({preventScroll: true})}}/>
-            {active(run) && <p className="muted">You can prepare another job while you wait.</p>}
+            <div className="follow-ups">
             {run.status === 'completed' && <div className="result-actions" aria-label="Follow-up actions">
-              {runActions(run).filter(() => run.conversion !== 'qr-encode').map(action => <button key={action.operation} className={['csv', 'simulate'].includes(run.conversion) && action.operation === 'cohort' ? 'primary' : undefined} disabled={busy || !!editor || !catalog.some(item => item.id === action.operation && item.available)} onClick={() => void perform(() => prepareAction(run, action))}>
+              {comparable(run) && <ExportReport key={run.id} job={run} runs={runs} spec={catalog.find(item => item.id === run.conversion)}/>}
+              {runActions(run).filter(() => run.conversion !== 'qr-encode').map(action => <button key={action.operation} className={['csv', 'simulate', 'subcohort'].includes(run.conversion) && action.operation === 'cohort' ? 'primary' : undefined} disabled={busy || !!editor || !catalog.some(item => item.id === action.operation && item.available)} onClick={() => void perform(() => prepareAction(run, action))}>
                 {action.operation === 'pdf' ? <FileText/> : action.operation === 'qr-encode' ? <QrCode/> : <Play/>}{action.label}
               </button>)}
-              {['patient', 'cohort'].includes(run.conversion) && !runActions(run).length && <p className="muted">To create QR codes, rerun with "Retain intermediate files" enabled.</p>}
               {run.conversion === 'qr-encode' && !runActions(run).length && <p className="muted">For PDF reports, encode with the matching global hash, or use Tools to decode the QR images first.</p>}
             </div>}
-            <RunProjections key={`projections:${run.id}`} job={run} runs={runs} onSelect={id => setSelected(id)} onCreated={created => {setRuns(current => [created, ...current.filter(item => item.id !== created.id)]); setSelected(created.id); setDirty(true)}}/>
+            <RunProjections key={`projections:${run.id}`} job={run} runs={runs} onSelect={id => setSelected(id)} onCreated={openCreatedRun}/>
+            </div>
             {run.status === 'completed' && <div ref={resultsPanel} tabIndex={-1} aria-label="Run outputs">{run.conversion === 'qr-encode'
               ? <QrResults key={run.id} job={run} onSave={saveOutput} disabled={busy || !!editor} pdfAvailable={catalog.some(item => item.id === 'pdf' && item.available)} onPrepare={action => prepareAction(run, action)}>{outputPreview}</QrResults>
               : outputPreview}</div>}
           </section> : <section className="empty-state"><h1>No run selected</h1><p>Load an example or select your input files, then run an analysis.</p></section>)}
-          {tab === 'settings' && <section className="settings-pane"><h1>Settings</h1><label>Appearance <select value={theme} onChange={event => setTheme(event.target.value)}>{['system', 'light', 'dark'].map(value => <option key={value}>{value}</option>)}</select></label><JobSettings onChange={setOutputDefaults}/></section>}
+          {tab === 'settings' && <section className="settings-pane">
+            <div className="pane-heading"><h1>Settings</h1>
+              <button type="button" className="settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X/></button>
+            </div>
+            <div className="appearance-settings">
+              <label>Appearance <select value={theme} onChange={event => setTheme(event.target.value)}>
+                <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+              </select></label>
+              <HeatmapPalette/>
+            </div>
+            <JobSettings onChange={setOutputDefaults}/>
+          </section>}
         </div>
       </main>
     </div>
-    <footer className="desktop-status">{ready ? 'Engine ready' : 'Starting local engine'}<span>{runs.filter(active).length} unfinished jobs</span><span>No clinical interpretation is inferred from similarity scores.</span></footer>
-    {handoff && <OutputHandoff artifact={handoff} operations={catalog.filter(item => item.id !== 'projection')} onClose={() => setHandoff(undefined)} onUse={(operationId, role) => useOutput(handoff, operationId, role)} />}
-    {deleteRequest && <DeleteRuns name={deleteRequest.item ? deleteRequest.item.name || label(deleteRequest.item.conversion) : undefined} onClose={() => setDeleteRequest(undefined)} onDelete={files => removeRuns(deleteRequest.item, files)}/>}
+    <footer className="desktop-status">{ready ? 'Engine ready' : 'Starting local engine'}{runs.some(active) && <span>{runs.filter(active).length} unfinished</span>}<span>For research use only</span></footer>
+    {editor && <YamlEditor title={editor.role === 'config' ? 'Edit configuration' : 'Edit weights'}
+      value={editor.text} filename={editor.filename} dirty={editor.original !== editor.text}
+      onClose={() => void closeEditor()} onChange={text => setEditor({...editor, text})}
+      onValidate={async text => {
+        const handle = await api.request<FileHandle>('/api/mappings', {text})
+        updateFiles({...files, [editor.role]: [{...handle, filename: editor.role + '.yaml', edited: true}]})
+        setEditor(undefined)
+      }}
+      onSave={text => invoke<string | null>('save_yaml_copy', {text})}/>}
+    {handoff && run && <OutputHandoff artifact={handoff} operations={compatibleOperations(run, handoff, catalog)} onClose={() => setHandoff(undefined)} onUse={(operationId, role) => useOutput(handoff, operationId, role)} />}
+    {about && <About logo={logo} onClose={() => setAbout(false)}/>}
+    {deleteRequest && <DeleteRuns name={deleteRequest.item ? deleteRequest.item.name || label(deleteRequest.item) : undefined} onClose={() => setDeleteRequest(undefined)} onDelete={files => removeRuns(deleteRequest.item, files)}/>}
     {beaconImport && <BeaconImport onClose={() => setBeaconImport(false)} onImport={(imported, message) => {
       updateFiles({...files, reference: [...files.reference || [], ...imported]}); setNotice(message); setBeaconImport(false)
     }} />}
-  </div></LimitsContext.Provider>
+  </div></LimitsContext.Provider></ExplorationContext.Provider>
 }

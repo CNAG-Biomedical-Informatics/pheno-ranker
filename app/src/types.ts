@@ -7,15 +7,15 @@ export type OptionDefinition = {
 }
 export type FileDefinition = {name: string; label: string; required: boolean; multiple: boolean; accept?: string[]}
 export type Operation = {id: string; label: string; description: string; available: boolean; options: OptionDefinition[]; input: {files: FileDefinition[]}}
-export type FileHandle = {id: string; filename: string; directory: boolean; bytes: number; displayPath?: string}
+export type FileHandle = {id: string; filename: string; directory: boolean; bytes: number; displayPath?: string; sourceRun?: string; edited?: boolean}
 export type OutputFile = {id: string; filename: string; kind: string; mediaType: string; bytes: number}
 export type PairAlignmentRow = {ref: string; tar: string; weight: string; distance: number; path: string; label: string; entity: string}
 export type Job = {
-  id: string; name?: string; conversion: string; created: number; finished?: number
+  id: string; name?: string; conversion: string; created: number; finished?: number; rerunOf?: string
   status: 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
   sources: string[]; options: Record<string, unknown>; message?: string
   directory?: string; outputDirectory?: string; queuePosition?: number
-  started?: number; stage?: string; safety?: SafetyAssessment
+  started?: number; stage?: string; safety?: SafetyAssessment; engineVersion?: string
   inputs?: {role: string; filename: string; path: string}[]
   fingerprints?: {filename: string; role: string; sha256: string}[]
   result?: {artifacts: OutputFile[]; warnings: string[]; notes?: string[]}

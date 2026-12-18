@@ -34,7 +34,10 @@ export default function ConversionOptions({ definitions, values, onChange, embed
             <option value="">Use file extension</option><option value=";">Semicolon (;)</option><option value=",">Comma (,)</option><option value={'\t'}>Tab</option><option value="|">Pipe (|)</option>
             {value && ![';', ',', '\t', '|'].includes(String(value)) ? <option value={String(value)}>Custom ({String(value)})</option> : null}
           </select> : option.kind === 'boolean' ? <input id={id} aria-describedby={description} type="checkbox" checked={Boolean(value)} onChange={event => update(option.name, event.target.checked)} />
-            : option.values ? <select id={id} aria-describedby={description} value={String(value ?? '')} onChange={event => update(option.name, event.target.value)}>{option.values.map(item => <option key={item}>{item}</option>)}</select>
+            : option.values ? <select id={id} aria-describedby={description} value={String(value ?? '')} onChange={event => update(option.name, event.target.value)}>
+              {option.name === 'sort-by' && <option value="">From configuration</option>}
+              {option.values.map(item => <option key={item} value={item}>{option.name === 'projection' ? (item === 'none' ? 'None' : item.toUpperCase()) : item}</option>)}
+            </select>
               : <input id={id} aria-describedby={description} type={['integer', 'number'].includes(option.kind) ? 'number' : 'text'}
                 min={option.minimum} max={option.maximum} step={option.kind === 'number' ? 'any' : 1}
                 value={String(value ?? '')} onChange={event => update(option.name,

@@ -40,7 +40,7 @@ export default function PhenopacketStore({operation, disabled, onBusy, onLoad}: 
     setTag(item.tag); setSelected([]); setQuery('')
   }
   return <div className="phenopacket-store">
-    <p>Compare individual case reports from Phenopacket Store. Download a release once, then select collections to combine into one reference cohort.</p>
+    {!collections.length && <p>Download a release once to use its collections offline.</p>}
     <div className="use-case-controls">
       <button disabled={locked} onClick={() => void perform('Checking releases...', async () => {
         const latest = await api.storeLatest()
@@ -63,17 +63,16 @@ export default function PhenopacketStore({operation, disabled, onBusy, onLoad}: 
         {visible.map(item => <label key={item.name}><input type="checkbox" disabled={locked} checked={selected.includes(item.name)} onChange={event => setSelected(old => event.target.checked ? [...old, item.name] : old.filter(name => name !== item.name))}/><span>{item.name}</span><small>{item.records.toLocaleString()} records</small></label>)}
         {!visible.length && <p>No matching collections.</p>}
       </div>
-      <p>{selected.length.toLocaleString()} collections selected · {count.toLocaleString()} records · one reference cohort</p>
+      <p>{selected.length.toLocaleString()} {selected.length === 1 ? 'collection' : 'collections'} selected · {count.toLocaleString()} {count === 1 ? 'record' : 'records'}</p>
       {operation === 'cohort' && count > limits.mdsRecords && <p className="muted">This selection exceeds the current MDS limit of {limits.mdsRecords.toLocaleString()} records. Adjust it in Settings or select fewer collections; full matrix export remains available.</p>}
-      {operation === 'patient' && <p className="muted">Load these reference records, then select your own target patient.</p>}
+      {operation === 'patient' && <p className="muted">For this reference, select your own target patient.</p>}
       <button className="primary" disabled={locked || !count} onClick={() => void perform('Preparing combined cohort...', async () => {
         const result = await api.storeImport(tag, selected)
-        onLoad(result.files, `Phenopacket Store ${result.tag}: ${result.records.toLocaleString()} records from ${result.collections} collections loaded as one reference cohort.`)
+        onLoad(result.files, `Phenopacket Store ${result.tag}: ${result.records.toLocaleString()} ${result.records === 1 ? 'record' : 'records'} loaded as one reference cohort.`)
       })}>Load as one cohort</button>
     </>}
     {stage && <p className="store-progress" role="status"><LoaderCircle size={18} className="run-spinner" aria-hidden="true"/>{stage}</p>}
     {error && <p role="alert">{error}</p>}
-    <p className="muted">Downloaded releases remain available offline. Checking for updates does not replace existing cohorts or runs. Collection labels are used for plot colouring, not similarity scoring.</p>
-    <p className="muted">Source: <a href="https://monarch-initiative.github.io/phenopacket-store/" target="_blank" rel="noreferrer">Monarch Initiative Phenopacket Store</a>. Please cite Danis et al. (2025) when using these data.</p>
+    <p className="muted">Collection labels affect plot colors, not scores. <a href="https://monarch-initiative.github.io/phenopacket-store/" target="_blank" rel="noreferrer">Monarch Initiative Phenopacket Store</a> (Danis et al., 2025).</p>
   </div>
 }

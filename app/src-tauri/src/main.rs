@@ -255,15 +255,29 @@ fn open_os(target: &str) -> Result<(), String> {
     result.map(|_| ()).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn open_external(url: String) -> Result<(), String> {
-    if ![
+fn allowed_external_url(url: &str) -> bool {
+    let numeric_code = |code: &str| {
+        !code.starts_with('0') && code.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    if let Some(code) = url.strip_prefix("https://omim.org/entry/") {
+        return code.len() == 6 && numeric_code(code);
+    }
+    if let Some(code) = url.strip_prefix("https://www.orpha.net/en/disease/detail/") {
+        return (1..=9).contains(&code.len()) && numeric_code(code);
+    }
+    [
         "https://cnag-biomedical-informatics.github.io/pheno-ranker/",
         "https://github.com/CNAG-Biomedical-Informatics/pheno-ranker",
         "https://cnag-biomedical-informatics.github.io/sql.js-httpvfs-playground/",
+        "https://doi.org/10.1186/s12859-024-05993-2",
+        "https://hpo.jax.org/data/annotations",
     ]
-    .contains(&url.as_str())
-    {
+    .contains(&url)
+}
+
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    if !allowed_external_url(&url) {
         return Err("This external link is not allowed".into());
     }
     open_os(&url)
@@ -374,21 +388,58 @@ async fn save_yaml_copy(app: tauri::AppHandle, text: String) -> Result<Option<St
                 "Choose a new filename. Save As never overwrites an existing YAML file.".into(),
             );
         }
-        write_yaml_copy(&target, &text)?;
+        write_new_file(&target, &text)?;
         Ok(Some(target.to_string_lossy().into_owned()))
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-fn write_yaml_copy(target: &std::path::Path, text: &str) -> Result<(), String> {
+#[tauri::command]
+async fn save_report(app: tauri::AppHandle, text: String) -> Result<Option<String>, String> {
+    if text.len() > 32 * 1024 * 1024 {
+        return Err("The report exceeds the 32 MiB export limit.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(selected) = app
+            .dialog()
+            .file()
+            .set_file_name("pheno-ranker-report.html")
+            .add_filter("HTML report", &["html"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let target = selected.into_path().map_err(|e| e.to_string())?;
+        let target = report_path(target)?;
+        write_new_file(&target, &text)?;
+        Ok(Some(target.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn report_path(mut target: PathBuf) -> Result<PathBuf, String> {
+    if target.extension().is_none() {
+        target.set_extension("html");
+    }
+    if !target.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("html")) {
+        return Err("Use an .html filename for the report.".into());
+    }
+    if target.exists() {
+        return Err("Choose a new report filename. Existing files are not overwritten.".into());
+    }
+    Ok(target)
+}
+
+fn write_new_file(target: &std::path::Path, text: &str) -> Result<(), String> {
     let mut staged = tempfile::NamedTempFile::new_in(target.parent().ok_or("Invalid destination")?)
         .map_err(|e| e.to_string())?;
     staged
         .write_all(text.as_bytes())
         .map_err(|e| e.to_string())?;
     staged.as_file().sync_all().map_err(|e| e.to_string())?;
-    // No-clobber protects both original YAML files and files created after the dialog.
+    // Protect files created between the dialog and publication.
     staged
         .persist_noclobber(target)
         .map_err(|e| e.to_string())?;
@@ -434,6 +485,8 @@ fn menus(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &action("toggle-sidebar", "Show/Hide Run Sidebar", Some("CmdOrCtrl+B"))?,
             &action("toggle-fullscreen", "Toggle Full Screen", Some("F11"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &action("reload", "Reload Interface", Some("CmdOrCtrl+R"))?,
         ],
     )?;
     let conversion = Submenu::with_items(
@@ -554,36 +607,12 @@ fn main() {
                 }
                 return;
             }
-            if matches!(event.id().as_ref(), "about" | "updates") {
+            if event.id().as_ref() == "updates" {
                 let app = app.clone();
-                let update = event.id().as_ref() == "updates";
                 tauri::async_runtime::spawn_blocking(move || {
-                    let message = if update {
-                        release_check::check(env!("PHENO_RANKER_VERSION"))
-                            .unwrap_or_else(|error| format!("Could not check for updates. {error}\n\nTry again later or visit the GitHub repository from Help."))
-                    } else {
-                        format!(concat!(
-                            "Pheno-Ranker\nVersion {}\n\n",
-                            "Similarity analysis of categorical records\n\n",
-                            "Components\n",
-                            "Tauri (Rust) - native desktop integration\n",
-                            "React - user interface\n",
-                            "Plotly.js - interactive MDS/UMAP plots and heatmaps\n",
-                            "UMAP-learn - UMAP projections (BSD-3-Clause)\n",
-                            "NumPy, SciPy, scikit-learn - numerical computation\n",
-                            "Numba, llvmlite, PyNNDescent - UMAP computation and neighbour search\n",
-                            "Cytoscape.js - interactive network visualization\n",
-                            "PDF.js - local PDF report preview\n",
-                            "Pheno-Ranker - core ranking engine\n",
-                            "Mojolicious - local API service\n",
-                            "Built with TypeScript and Vite\n\n",
-                            "Manuel Rueda\nCNAG\nArtistic License 2.0\n",
-                            "Third-party components retain their own licenses.\n\n",
-                            "Human Phenotype Ontology (HPO) and its annotations retain their own licensing terms and applicable source-data requirements, including those for the OMIM/ORPHA-derived profiles.\n",
-                            "https://hpo.jax.org/data/annotations"
-                        ), env!("PHENO_RANKER_VERSION"))
-                    };
-                    app.dialog().message(message).title(if update { "Pheno-Ranker updates" } else { "About Pheno-Ranker" }).blocking_show();
+                    let message = release_check::check(env!("PHENO_RANKER_VERSION"))
+                        .unwrap_or_else(|error| format!("Could not check for updates. {error}\n\nTry again later or visit the GitHub repository from Help."));
+                    app.dialog().message(message).title("Pheno-Ranker updates").blocking_show();
                 });
                 return;
             }
@@ -607,6 +636,7 @@ fn main() {
             reveal_run,
             save_output,
             save_yaml_copy,
+            save_report,
         ])
         .build(tauri::generate_context!())
         .expect("Could not start Pheno-Ranker desktop");
@@ -624,8 +654,41 @@ fn main() {
 }
 
 #[cfg(test)]
-mod native_file_tests {
-    use super::write_yaml_copy;
+mod native_tests {
+    use super::{allowed_external_url, report_path, write_new_file};
+
+    #[test]
+    fn disease_links_allow_only_public_numeric_entry_paths() {
+        assert!(allowed_external_url("https://omim.org/entry/180700"));
+        assert!(allowed_external_url("https://www.orpha.net/en/disease/detail/72"));
+        assert!(allowed_external_url("https://hpo.jax.org/data/annotations"));
+        for url in [
+            "https://omim.org/entry/180700?name=Alice",
+            "https://omim.org/entry/12345",
+            "https://omim.org.example.org/entry/180700",
+            "http://omim.org/entry/180700",
+            "https://www.orpha.net/en/disease/detail/",
+            "https://www.orpha.net/en/disease/detail/0",
+            "https://www.orpha.net/en/disease/detail/12/other",
+            "https://www.orpha.net/en/disease/detail/1234567890",
+            "https://www.orpha.net/en/disease/detail/12%0A",
+            "file:///etc/hosts",
+        ] {
+            assert!(!allowed_external_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn report_must_be_a_new_html_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = report_path(dir.path().join("report")).unwrap();
+        assert_eq!(target, dir.path().join("report.html"));
+        assert!(report_path(dir.path().join("report.txt")).is_err());
+        write_new_file(&target, "<!doctype html>").unwrap();
+        assert!(report_path(target.clone()).is_err());
+        assert!(write_new_file(&target, "different").is_err());
+        assert_eq!(std::fs::read_to_string(target).unwrap(), "<!doctype html>");
+    }
 
     #[cfg(feature = "custom-protocol")]
     #[test]
@@ -638,9 +701,9 @@ mod native_file_tests {
     fn yaml_copy_is_atomic_and_never_overwrites() {
         let directory = tempfile::tempdir().unwrap();
         let target = directory.path().join("config.yaml");
-        write_yaml_copy(&target, "format: JSON\n").unwrap();
+        write_new_file(&target, "format: JSON\n").unwrap();
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "format: JSON\n");
-        assert!(write_yaml_copy(&target, "changed: true\n").is_err());
+        assert!(write_new_file(&target, "changed: true\n").is_err());
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "format: JSON\n");
     }
 }

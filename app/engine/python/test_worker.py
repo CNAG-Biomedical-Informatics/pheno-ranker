@@ -2,6 +2,7 @@ import csv
 import json
 import tempfile
 import unittest
+import warnings
 import subprocess
 import sys
 from pathlib import Path
@@ -83,7 +84,10 @@ class UmapTests(unittest.TestCase):
             original = 'ID\ta\tb\tc\td\na\t1\t.8\t.2\t.1\nb\t.8\t1\t.3\t.2\nc\t.2\t.3\t1\t.9\nd\t.1\t.2\t.9\t1\n'
             source.write_text(original)
             output = Path(temp) / 'umap.json'
-            first = projection(source, 'jaccard', 'umap', output)
+            with warnings.catch_warnings(record=True) as messages:
+                warnings.simplefilter("always")
+                first = projection(source, 'jaccard', 'umap', output)
+            self.assertFalse(any('inverse_transform' in str(w.message) for w in messages))
             second = projection(source, 'jaccard', 'umap', output)
             self.assertEqual(first, second)
             self.assertEqual(source.read_text(), original)
@@ -92,6 +96,18 @@ class UmapTests(unittest.TestCase):
             self.assertEqual(first['metric'], 'jaccard')
             self.assertIn('umap-learn', first['versions'])
             self.assertEqual(json.loads(output.read_text()), first)
+
+    def test_other_umap_warnings_are_visible(self):
+        def fit(distances):
+            warnings.warn_explicit('Disconnected vertices', UserWarning, 'umap_.py', 1, module='umap.umap_')
+            return np.zeros((len(distances), 2))
+
+        with tempfile.TemporaryDirectory() as temp, patch('umap.UMAP') as umap:
+            source = Path(temp) / 'matrix.txt'
+            source.write_text('ID\ta\tb\tc\na\t0\t1\t1\nb\t1\t0\t1\nc\t1\t1\t0\n')
+            umap.return_value.fit_transform.side_effect = fit
+            with self.assertWarnsRegex(UserWarning, 'Disconnected vertices'):
+                projection(source, 'hamming', 'umap', Path(temp) / 'umap.json')
 
     def test_small_cohort_and_invalid_parameters(self):
         with tempfile.TemporaryDirectory() as temp:

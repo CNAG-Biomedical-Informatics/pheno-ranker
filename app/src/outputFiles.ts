@@ -16,6 +16,7 @@ export function outputDescription(file: OutputFile): string | undefined {
     'umap.json': 'UMAP coordinates',
     'graph.json': 'Comparison network',
     'graph_stats.txt': 'Network statistics',
+    'subcohort.json': 'Selected records',
     'simulated.json': 'Simulated records',
   }
   return names[file.filename] || (file.kind === 'html' ? 'Interactive report' : file.kind === 'pdf' ? 'PDF report' : undefined)

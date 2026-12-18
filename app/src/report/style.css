@@ -1,0 +1,47 @@
+* { box-sizing: border-box }
+:root { font: 15px/1.5 'Noto Sans', 'Segoe UI', sans-serif; color: #292927; background: #f7f7f5; --line: #deded9; --accent: #285ca4 }
+body { margin: 0 }
+main { margin: 0 auto; max-width: 1140px; background: white; min-height: 100vh; padding: 24px clamp(16px,5vw,68px) }
+header, footer, .toolbar, .stats { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+header { border-bottom: 1px solid var(--line); padding-bottom: 16px; font-size: 17px; font-weight: 650 }
+header span { border-left: 4px solid var(--accent); padding-left: 12px }
+header button { margin-left: auto }
+button, input, select { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: white; color: inherit; max-width: 100% }
+button, summary { cursor: pointer; color: var(--accent) }
+button:hover { background: #f1f5fb }
+button:disabled { color: #999; cursor: default }
+summary { font-weight: 600; padding: 10px 0 }
+h1 { margin: 32px 0 6px; font-size: clamp(24px,4vw,36px); letter-spacing: -.03em }
+h2 { font-size: 20px; margin: 26px 0 6px; letter-spacing: -.02em }
+p { margin: 6px 0 16px; font-size: 14px; color: #545650 }
+h1, h2, p, td, output { overflow-wrap: anywhere }
+.stats { gap: 0; margin: 22px 0; border-block: 1px solid var(--line) }
+.stats div { padding: 15px 6px; flex: 1 1 124px; color: #595a55; font-size: 13px }
+.stats b { display: block; font-size: 21px; font-weight: 600; color: #292927; font-variant-numeric: tabular-nums }
+.toolbar { margin: 12px 0; font-size: 14px }
+.plot-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; max-height: 120px; overflow: auto; font-size: 13px }
+.plot-legend span { overflow-wrap: anywhere }
+.plot-legend svg { margin-right: 5px }
+.scroll { overflow: auto; margin: 12px 0 }
+table { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; border-collapse: collapse }
+td, th { text-align: left; padding: 9px; border-bottom: 1px solid var(--line) }
+th { background: #f2f2ef; font-weight: 600; white-space: nowrap }
+th button { font: inherit; border: none; padding: 0; background: transparent }
+tbody tr:nth-child(even) { background: #fafaf9 }
+tbody tr:hover { background: #f1f5fb }
+td:first-child { min-width: 84px }
+td details { min-width: 130px }
+td summary { padding: 0; overflow-wrap: anywhere }
+progress { accent-color: var(--accent); height: 9px; width: 64px; margin-right: 8px; vertical-align: middle }
+canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: white; border-radius: 6px }
+canvas.matrix { width: min(100%, 560px); margin: 0 auto; image-rendering: pixelated }
+output { display: block; min-height: 34px; padding: 6px; font-size: 14px; text-align: center; color: var(--accent) }
+footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: #686862; font-size: 12px }
+@media print {
+  main { padding: 0 }
+  .toolbar, button, input { display: none }
+  th button { display: inline }
+  .scroll { overflow: visible }
+  canvas, tr, .stats { break-inside: avoid }
+  canvas { max-height: 52vh; object-fit: contain }
+}

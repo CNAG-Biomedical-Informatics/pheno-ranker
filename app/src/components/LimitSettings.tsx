@@ -29,7 +29,7 @@ export default function LimitSettings({settings, disabled, onBusy, onSaved}: {
   }
   return <section aria-label="Analysis and preview limits">
     <h3>Analysis and preview limits</h3>
-    <p>Choose limits for this device. Higher values use more memory and can take longer.</p>
+    <p>Higher limits can increase memory use and run time.</p>
     <form onSubmit={event => {event.preventDefault(); void save(draft)}}>
       <div className="options-grid">{limitInput('mdsRecords')}{limitInput('umapRecords')}</div>
       <details className="setup-section">
@@ -37,7 +37,7 @@ export default function LimitSettings({settings, disabled, onBusy, onSaved}: {
         <div className="options-grid">{(Object.keys(labels) as (keyof AnalysisLimits)[])
           .filter(key => key !== 'mdsRecords' && key !== 'umapRecords').map(limitInput)}</div>
       </details>
-      <p className="muted">Calculation limits apply to new jobs. Preview limits also apply to existing results. Saved output files are unchanged.</p>
+      <p className="muted">Calculation limits affect new runs. Preview limits apply to all runs.</p>
       <button type="submit" className="primary" disabled={disabled}>Save limits</button>{' '}
       <button type="button" disabled={disabled} onClick={() => void save(defaultLimits)}>Restore default limits</button>
     </form>
