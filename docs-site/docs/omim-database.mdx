@@ -46,7 +46,7 @@ entry in OMIM or Orphanet. These rankings describe similarity, not a diagnosis.
 loading the use case. With the default settings, Desktop loads the finished
 Hamming matrix and **MDS** plot for either cohort. Select a point to inspect
 its nearest neighbors in the original matrix. **Summary** shows how many
-variables the diseases share on average. See [OMIM and ORPHA benchmarks](/cohort-benchmarks#omim-and-orpha).
+variables the diseases share on average.
 
 </TabItem>
 <TabItem value="cli" label="CLI">
@@ -351,6 +351,22 @@ the reference terms were fixed at export.
 
 </TabItem>
 </Tabs>
+
+<details id="reference-cohorts">
+<summary>How do the bundled OMIM and ORPHA cohorts compare?</summary>
+
+Both references use only `phenotypicFeatures`. Each disease profile contains
+a small fraction of all the variables in its cohort.
+
+| [Reference statistic](/cohort#read-the-results) | OMIM | ORPHA |
+|---|---:|---:|
+| Records | 6,471 | 2,402 |
+| Global variables | 8,647 | 7,075 |
+| Average variables per record | 21.4 | 29.5 |
+| Feature matrix density | 0.25% | 0.42% |
+| Average shared variables per pair | 1.20 | 0.98 |
+
+</details>
 
 ### All-to-All Precomputed Similarity
 

@@ -31,8 +31,8 @@ pheno-ranker -r individuals.json --similarity-metric-cohort jaccard
 
 #### Choosing a cohort engine
 
-From **v1.10**, `--cohort-engine auto` (the default) chooses between packed
-vectors and an inverted index. Both produce the same scores, graphs and exports.
+`--cohort-engine auto` (the default) chooses between [packed vectors and
+an inverted index](/algorithm#step-5-compute-metrics). Both produce the same scores, graphs and exports.
 Use `--verbose` to see the choice and the reference statistics, or `--log` to
 record them in the JSON log under `summary`.
 
@@ -40,9 +40,8 @@ record them in the JSON log under `summary`.
 pheno-ranker -r individuals.json --verbose --export cohort
 ```
 
-The `feature_matrix` object in `cohort.coverage_stats.json` describes the
-reference records before weighting, not the pairwise scores. See
-[Cohort benchmarks](/cohort-benchmarks) for the definitions and timings.
+The `feature_matrix` object in `cohort.coverage_stats.json` contains the
+[reference cohort statistics](/cohort#read-the-results), not the pairwise scores.
 
 To override the choice, use `--cohort-engine packed` or `--cohort-engine inverted`.
 Both accept the same `--prp` files. Only `inverted` bypasses verified pair counts

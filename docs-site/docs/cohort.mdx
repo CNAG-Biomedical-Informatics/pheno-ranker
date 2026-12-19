@@ -45,7 +45,7 @@ pheno-ranker -r individuals.json
 This creates `matrix.txt` using Hamming distance. To compare several cohorts,
 pass their files after `-r`. Use `--similarity-metric-cohort jaccard` for Jaccard
 similarity and `--cytoscape-json` for graph export.
-Use `--verbose` to see the feature matrix density and selected engine.
+Use `--verbose` to see the reference cohort statistics.
 See the [CLI Reference](/usage) for all options.
 
 </TabItem>
@@ -53,9 +53,30 @@ See the [CLI Reference](/usage) for all options.
 
 ## Read the Results
 
-The **feature matrix** has one row per record and one column per retained
-variable. Its density helps Pheno-Ranker [select an engine](/cohort-benchmarks).
-The **comparison matrix** below has records on both axes.
+Each cell in the **comparison matrix** compares two records. Lower Hamming
+distances mean fewer differences; higher Jaccard similarities mean a larger
+proportion of shared variables. The matrix is symmetric, with self-comparisons
+on the diagonal.
+
+<details>
+<summary>What do the reference cohort statistics mean?</summary>
+
+Desktop's **Summary** and the CLI's `feature_matrix` export describe the
+reference records, not the pairwise scores. The **feature matrix** has one
+row per record and one column per retained variable.
+
+| Statistic | Meaning |
+|---|---|
+| Records | Number of reference records, including empty profiles. |
+| Global variables | Number of distinct variables across the reference cohort. |
+| Average variables per record | Mean number of variables present in a record. |
+| Feature matrix density | Percentage of cells in the feature matrix containing a `1`. |
+| Average shared variables per pair | Mean number of variables two different records have in common, including pairs that share none. |
+
+These counts exclude zero-weight variables and count each retained variable
+once, regardless of its weight. In patient mode, they exclude the target.
+
+</details>
 
 :::info[How does the Inspector find nearest neighbors?]
 Select a record in any cohort view. The **Inspector** reads its scores from the
@@ -69,10 +90,6 @@ the network shows exported edges. Changing the projection or filtering edges
 does **not** change the neighbors or pair scores. For Matrix Market output,
 the Inspector reads the symmetric matrix and treats omitted entries as zero.
 :::
-
-Each matrix cell compares two records. Lower Hamming distances mean fewer
-differences; higher Jaccard similarities mean a larger proportion of shared
-variables. The matrix is symmetric, with self-comparisons on the diagonal.
 
 In Desktop, select **Heatmap > Cluster rows and columns** to group similar
 records on both axes. The trees show average-linkage clustering: the distance
@@ -190,7 +207,7 @@ pheno-ranker -r individuals.json --export my_fav_id # choose a prefix
 ```
 
 In `export.coverage_stats.json`, `coverage_terms` counts records with each
-top-level term. The [`feature_matrix` summary](/cohort-benchmarks#reading-the-summary)
+top-level term. The [`feature_matrix` summary](#read-the-results)
 describes the variables retained for comparison. To count the flattened keys
 for each individual before variable sampling, use:
 

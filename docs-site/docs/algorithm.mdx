@@ -186,25 +186,37 @@ When working with a target patient's data from a JSON file, it is flattened usin
 
 ## Step 5: Compute metrics
 
-In [cohort mode](/cohort), Pheno-Ranker [selects an engine automatically](/cohort-benchmarks#automatic-selection).
-The `packed` engine compares pairs of binary vectors directly. The
-`inverted` engine uses the same vectors from Step 3, but reads them by column. For each column,
-it lists the records with a `1`. A variable with weight three contributes
-three columns to both engines.
+Compute different metrics depending on _cohort_ or _target_ mode.
 
-For example, consider two records:
+<details>
+<summary>How do the two cohort engines work?</summary>
+
+Both engines use the same one-hot encoding from Step 3. Consider two
+records with three equally weighted features:
 
 | Record | HP:0001250 | HP:0001263 | HP:0004322 |
-| --- | ---: | ---: | ---: |
+|---|---:|---:|---:|
 | A | 1 | 0 | 1 |
 | B | 1 | 1 | 1 |
 
-The first and third columns list both A and B. The second lists only B.
-Counting the lists they share gives **two shared features**. A has two
-features and B has three, so the scores are:
+**Packed** compares the two rows directly, position by position.
 
-- **Hamming distance:** `2 + 3 - 2 × 2 = 1`.
-- **Jaccard similarity:** `2 / (2 + 3 - 2) = 0.666667`.
+- Hamming distance: count the positions where A and B differ. Only the
+  second differs, so `0 + 1 + 0 = 1`.
+- Jaccard similarity: divide the number of features present in both records
+  by the number present in either record. A and B share the first and third
+  features, so `(1 + 0 + 1) / (1 + 1 + 1) = 2/3`.
 
-This changes how Pheno-Ranker counts shared features, not the encoding or the
-metrics. [Patient mode](/patient) uses its own ranking and alignment calculations.
+**Inverted** starts with the columns. For each feature, it lists the
+records that have it. The first and third lists contain both A and B;
+the second contains only B. The pair therefore shares **two** features.
+Knowing that A has two features and B has three, the engine computes:
+
+- Hamming distance: `(2 - 2) + (3 - 2) = 1`.
+- Jaccard similarity: `2 / (2 + 3 - 2) = 2/3`.
+
+The inverted index can save work when each record contains only a small
+fraction of the available features. By default, Pheno-Ranker chooses the
+engine automatically. **The scores are the same.**
+
+</details>

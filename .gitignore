@@ -9,6 +9,7 @@
 *.pyc
 clean.sh
 /blib/
+/benchmarks/
 __pycache__/
 /cover_db/
 /stats/

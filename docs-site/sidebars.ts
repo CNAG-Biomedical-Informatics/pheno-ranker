@@ -40,7 +40,7 @@ const sidebars: SidebarsConfig = {
       type: 'category', label: 'Use Cases', collapsed: true,
       items: ['phenopackets-corpus', 'omim-database', 'tcga-clinical', {type: 'doc', id: 'vcf', label: 'VCF Workflow'}],
     },
-    {type: 'category', label: 'Reference', collapsed: true, items: ['algorithm', 'cohort-benchmarks', 'implementation']},
+    {type: 'category', label: 'Reference', collapsed: true, items: ['algorithm', 'implementation']},
     {
       type: 'category', label: 'Help', collapsed: true,
       items: ['video-tutorials', 'faq', 'about', 'citation',

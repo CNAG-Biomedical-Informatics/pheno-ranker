@@ -29,6 +29,7 @@ _Inline/
 ^docs/
 ^docs-site/
 ^app/
+^benchmarks/
 ^pdf/
 ^AGENTS\.md$
 ^SESSION.*\.md$
