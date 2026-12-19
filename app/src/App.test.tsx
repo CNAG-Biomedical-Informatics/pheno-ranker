@@ -77,6 +77,24 @@ it('folds Runs independently of the sidebar and keeps active jobs visible', asyn
   expect(screen.getByLabelText('Find runs')).toBeVisible()
 })
 
+it('previews theme and heatmap choices and keeps settings sections independent', async () => {
+  render(<App/>)
+  await screen.findByRole('group', {name: 'Analysis mode'})
+  fireEvent.click(screen.getByRole('button', {name: 'Settings'}))
+  const jobs = await screen.findByText('Jobs')
+  expect(screen.getByLabelText('Maximum concurrent jobs')).not.toBeVisible()
+  expect(screen.getByText('/my/results')).toBeVisible()
+  fireEvent.click(screen.getByRole('radio', {name: 'Dark'}))
+  fireEvent.click(screen.getByRole('radio', {name: 'Cividis'}))
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(localStorage.getItem('ranker-heatmap')).toBe('cividis')
+  fireEvent.click(screen.getByText('Appearance'))
+  fireEvent.click(jobs)
+  expect(screen.getByText(/Dark theme.*Cividis/)).toBeVisible()
+  expect(screen.getByLabelText('Dark')).not.toBeVisible()
+  expect(screen.getByLabelText('Maximum concurrent jobs')).toBeVisible()
+})
+
 it('closes Settings back to the view it was opened from', async () => {
   render(<App/>)
   await screen.findByRole('group', {name: 'Analysis mode'})

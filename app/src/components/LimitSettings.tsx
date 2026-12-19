@@ -1,12 +1,15 @@
 import {useEffect, useState} from 'react'
+import {Check, Gauge, RotateCcw} from 'lucide-react'
 import {updateLimits, type JobSettings} from '../api'
 import {defaultLimits, type AnalysisLimits} from '../limits'
+import SettingsSection from './SettingsSection'
 
 const labels: Record<keyof AnalysisLimits, string> = {
   mdsRecords: 'MDS records', umapRecords: 'UMAP records',
-  heatmapRecords: 'Heatmap records', graphNodes: 'Network preview nodes', graphEdges: 'Network preview edges',
-  graphExportRecords: 'Automatic graph export records', matrixRows: 'Matrix preview rows',
-  matrixColumns: 'Matrix preview columns', tableRows: 'Other table preview rows', previewMiB: 'File preview size (MiB)',
+  heatmapRecords: 'Heatmap records', graphExportRecords: 'Automatic graph export records',
+  graphNodes: 'Network preview nodes', graphEdges: 'Network preview edges',
+  matrixRows: 'Matrix preview rows', matrixColumns: 'Matrix preview columns',
+  tableRows: 'Other table preview rows', previewMiB: 'File preview size (MiB)',
 }
 export default function LimitSettings({settings, disabled, onBusy, onSaved}: {
   settings: JobSettings; disabled: boolean; onBusy: (busy: boolean) => void; onSaved: (settings: JobSettings) => void
@@ -27,8 +30,9 @@ export default function LimitSettings({settings, disabled, onBusy, onSaved}: {
         onChange={event => {setDraft({...draft, [key]: event.target.value === '' ? NaN : Number(event.target.value)}); setSaved(false)}}/>
     </label>
   }
-  return <section aria-label="Analysis and preview limits">
-    <h3>Analysis and preview limits</h3>
+  const {mdsRecords, umapRecords} = settings.limits || defaultLimits
+  return <SettingsSection title="Analysis and preview limits" icon={Gauge}
+    summary={`MDS: ${mdsRecords.toLocaleString()} records · UMAP: ${umapRecords.toLocaleString()} records`}>
     <p>Higher limits can increase memory use and run time.</p>
     <form onSubmit={event => {event.preventDefault(); void save(draft)}}>
       <div className="options-grid">{limitInput('mdsRecords')}{limitInput('umapRecords')}</div>
@@ -38,10 +42,12 @@ export default function LimitSettings({settings, disabled, onBusy, onSaved}: {
           .filter(key => key !== 'mdsRecords' && key !== 'umapRecords').map(limitInput)}</div>
       </details>
       <p className="muted">Calculation limits affect new runs. Preview limits apply to all runs.</p>
-      <button type="submit" className="primary" disabled={disabled}>Save limits</button>{' '}
-      <button type="button" disabled={disabled} onClick={() => void save(defaultLimits)}>Restore default limits</button>
+      <div className="settings-actions">
+        <button type="submit" className="primary" disabled={disabled}><Check/>Save limits</button>
+        <button type="button" disabled={disabled} onClick={() => void save(defaultLimits)}><RotateCcw/>Restore default limits</button>
+      </div>
     </form>
     {saved && <p role="status">Limits saved.</p>}
     {error && <p role="alert">{error}</p>}
-  </section>
+  </SettingsSection>
 }

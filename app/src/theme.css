@@ -102,9 +102,6 @@ button.primary { background: var(--desk-accent); color: var(--desk-accent-text);
 .maturity { color: var(--desk-warning); }
 .desktop-status i { background: var(--desk-warning); }
 .desktop-status i.status-ready { background: var(--desk-success); }
-.appearance-settings { display: grid; gap: 12px; max-width: 740px; }
-.appearance-settings label { display: flex; align-items: center; gap: 10px; }
-.appearance-settings select { margin-left: auto; width: min(212px, 50%); }
 .lucide { width: 16px; height: 16px; stroke-width: 1.75; flex-shrink: 0; vertical-align: -3px; }
 .desktop-toolbar button, .workspace-nav button, .workspace-nav a { display: inline-flex; align-items: center; gap: 7px; }
 .tree-file .lucide { margin-right: 5px; color: var(--desk-muted); }
@@ -187,20 +184,55 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--desk-
 .viewer-toolbar { padding: 12px; border-bottom: 1px solid var(--desk-line); }
 .task-panel { padding: 9px 18px; font-size: 11px; }
 .desktop-status { padding: 7px 18px; font-size: 10px; }
+.settings-pane { max-width: 820px; margin: 0 auto; }
 .settings-pane .pane-heading { border-bottom: 1px solid var(--desk-line); }
-.settings-pane h1 { font-size: 20px; }
-.settings-pane h2, .settings-pane h3 { font-size: 14px; margin: 0; }
-.settings-pane h2 { margin: 18px 0 12px; }
-.settings-pane > .appearance-settings { padding-bottom: 18px; border-bottom: 1px solid var(--desk-line); }
-.appearance-settings section { border-top: 1px solid var(--desk-line); padding-top: 16px; }
-.appearance-settings p { margin: 6px 0; color: var(--desk-muted); font-size: 12px; line-height: 1.6; }
-.appearance-settings #job-settings-help { margin-top: -6px; }
-.appearance-settings .output-path { padding: 8px 10px; border-radius: 5px; color: var(--desk-ink); background: var(--desk-editor); margin: 10px 0; }
-.appearance-settings .options-grid { grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 12px 18px; padding: 8px 0; }
-.appearance-settings .options-grid label { align-items: stretch; justify-content: flex-end; gap: 6px; font-size: 12px; }
-.appearance-settings .setup-section { margin: 6px 0 10px; }
-.appearance-settings [role=alert] { color: var(--desk-error); }
-.appearance-settings [role=status] { color: var(--desk-success); }
+.settings-pane h1 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.settings-pane h1 .lucide { width: 21px; height: 21px; }
+.settings-section { border-bottom: 1px solid var(--desk-line); scroll-margin-top: 70px; }
+.settings-section > summary {
+  display: flex; align-items: center; gap: 14px; list-style: none;
+  padding: 15px 16px; border-radius: 8px; font-weight: 400;
+}
+.settings-section > summary::-webkit-details-marker { display: none; }
+.settings-section > summary:hover { background: var(--desk-hover); }
+.settings-section > summary:focus-visible { outline: 2px solid var(--desk-focus); outline-offset: 2px; }
+.settings-section > summary > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.settings-section > summary strong { font-size: 14px; font-weight: 600; }
+.settings-section > summary small { color: var(--desk-muted); font-size: 12px; overflow-wrap: anywhere; }
+.settings-section > summary .lucide { color: var(--desk-muted); }
+.settings-section > summary .lucide:first-child { width: 20px; height: 20px; }
+.settings-section[open] { margin: 8px 0; border: 1px solid var(--desk-line); border-radius: 9px; }
+.settings-section[open] > summary { background: var(--desk-chrome); border-radius: 8px 8px 0 0; }
+.settings-section[open] > summary .lucide:first-child { color: var(--desk-accent); }
+.settings-section[open] .settings-chevron { transform: rotate(90deg); }
+.settings-body { padding: 18px 20px; border-top: 1px solid var(--desk-line); }
+.settings-body p { margin: 10px 0; color: var(--desk-muted); font-size: 12px; line-height: 1.6; }
+.settings-body p:first-child { margin-top: 0; }
+.settings-body p:last-child { margin-bottom: 0; }
+.settings-choices { display: block; margin: 0; padding: 0; min-width: 0; border: 0; }
+.settings-choices + .settings-choices { margin-top: 18px; }
+.settings-choices legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.settings-choices > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.settings-choices label {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 9px; padding: 15px 8px 12px; text-align: center;
+  border: 1px solid var(--desk-line); border-radius: 7px; cursor: pointer;
+}
+.settings-choices label:hover { background: var(--desk-stripe); border-color: var(--desk-muted); }
+.settings-choices label:has(:checked) { border-color: var(--desk-accent); background: var(--desk-highlight); color: var(--desk-accent); }
+.settings-choices input { position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; margin: 0; padding: 0; min-height: 0; accent-color: var(--desk-accent); cursor: pointer; }
+.settings-choices label:has(:focus-visible) { outline: 2px solid var(--desk-focus); outline-offset: 2px; }
+.settings-choices input:focus-visible { outline: none; }
+.settings-choices .lucide { width: 23px; height: 23px; }
+.settings-choices label span { width: 65%; height: 10px; border-radius: 3px; margin-top: 4px; }
+.settings-jobs, .settings-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.settings-jobs { justify-content: space-between; }
+.settings-jobs select { width: 160px; }
+.settings-body .options-grid { gap: 12px 18px; padding: 8px 0; }
+.settings-body .options-grid label { justify-content: flex-end; font-size: 12px; }
+.settings-body .setup-section { margin: 6px 0 10px; }
+.settings-pane [role=alert] { color: var(--desk-error); }
+.settings-pane [role=status] { color: var(--desk-success); }
 .empty-state { max-width: 560px; padding: 44px 30px; }
 @container (max-width: 720px) {
   .conversion-editor { padding: 22px; }

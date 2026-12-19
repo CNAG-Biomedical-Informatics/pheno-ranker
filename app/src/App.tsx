@@ -12,7 +12,7 @@ import Results from './components/Results'
 import ExportReport from './components/ExportReport'
 import CompareRuns from './components/CompareRuns'
 import {comparable, nameOf} from './comparison'
-import HeatmapPalette from './components/HeatmapPalette'
+import AppearanceSettings from './components/AppearanceSettings'
 import {ExplorationContext, useExplorationState} from './exploration'
 import QrResults from './components/QrResults'
 import RunProjections from './components/RunProjections'
@@ -548,15 +548,10 @@ export default function App() {
               : outputPreview}</div>}
           </section> : <section className="empty-state"><h1>No run selected</h1><p>Load an example or select your input files, then run an analysis.</p></section>)}
           {tab === 'settings' && <section className="settings-pane">
-            <div className="pane-heading"><h1>Settings</h1>
+            <div className="pane-heading"><h1><Settings aria-hidden="true"/>Settings</h1>
               <button type="button" className="settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X/></button>
             </div>
-            <div className="appearance-settings">
-              <label>Appearance <select value={theme} onChange={event => setTheme(event.target.value)}>
-                <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-              </select></label>
-              <HeatmapPalette/>
-            </div>
+            <AppearanceSettings theme={theme} onChange={setTheme}/>
             <JobSettings onChange={setOutputDefaults}/>
           </section>}
         </div>
