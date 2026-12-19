@@ -10,14 +10,29 @@ use Time::HiRes qw(time sleep);
 use Pheno::Ranker::Desktop::Jobs;
 
 my $root = tempdir(CLEANUP => 1);
+my @invalid = ('a' x 40, 'b90161f0-853e-11ef-9e92-07e2c29ee46e', 'b90161f0-853e-41ef-7e92-07e2c29ee46e');
+for my $id (@invalid) {
+    my $dir = path($root, $id);
+    $dir->mkpath;
+    $dir->child('status.json')->spew_raw('{"status":"running"}');
+    $dir->child('request.json')->spew_raw('{}');
+}
 my $jobs = Pheno::Ranker::Desktop::Jobs->new(root => $root, worker => abs_path('app/engine/t/blocking-worker.pl'));
 END { $jobs->shutdown if $jobs }
+is_deeply($jobs->list, [], 'history only includes UUID v4 directories');
+for my $id (@invalid) {
+    eval { $jobs->status($id) };
+    like($@, qr/Unknown run/, 'reject non-v4 run ID');
+    is(path($root, $id, 'status.json')->slurp_raw, '{"status":"running"}', 'startup leaves unrelated status alone');
+    ok(-f path($root, $id, 'request.json'), 'startup does not remove unrelated requests');
+}
 my $source = $jobs->register_file('t/data/individuals.json');
 sub enqueue {
     return $jobs->submit({ conversion => 'cohort', input => {files => {source => [$source->{id}]}},
         output => {entities => ['individuals']}, options => {} });
 }
 my $active = enqueue();
+like($active->{id}, qr/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/, 'run ID is a UUID v4');
 my $deadline = time + 10;
 until (-f path($root, $active->{id}, 'worker-ready')) {
     die 'Test worker did not start' if time > $deadline;

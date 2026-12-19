@@ -29,6 +29,17 @@ it('links a projection back to its source and hides creation without a dense mat
   expect(screen.queryByRole('button', {name: 'Add MDS or UMAP plot'})).not.toBeInTheDocument()
 })
 
+it('shortens the source label but navigates with the full run ID', () => {
+  const id = 'aefa2a27-7dfd-423f-b862-bbe3b21b276c'
+  const job = {...source, conversion: 'projection', options: {'source-run': id}}
+  const props = {job, onSelect: vi.fn(), onCreated: vi.fn()}
+  const {rerender} = render(<RunProjections {...props} runs={[{...source, id, name: ''}]}/>)
+  fireEvent.click(screen.getByRole('button', {name: 'aefa2a27'}))
+  expect(props.onSelect).toHaveBeenCalledWith(id)
+  rerender(<RunProjections {...props} runs={[]}/>)
+  expect(screen.getByText(/aefa2a27 \(not in run history\)/)).toBeInTheDocument()
+})
+
 function withPlot(job: Job, method: 'umap' | 'mds', bytes = 5000): Job {
   return {...job, result: {warnings: [], artifacts: [...(job.result?.artifacts ?? []),
     {id: method, filename: method + '.json', bytes, kind: 'json', mediaType: 'application/json'}]}}

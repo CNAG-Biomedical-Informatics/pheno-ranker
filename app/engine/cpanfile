@@ -1,4 +1,5 @@
 requires 'Mojolicious', '9.33';
+requires 'UUID::Tiny', '1.04';
 requires 'IO::Socket::SSL';
 requires 'File::HomeDir';
 requires 'JSON::XS';

@@ -5,7 +5,6 @@ use warnings;
 use feature qw(say);
 
 use List::Util qw(shuffle);
-use Pheno::Ranker::Compare::Prune qw(prune_keys_with_weight_zero);
 use Pheno::Ranker::Compare::Remap qw(remap_hash);
 
 use Exporter 'import';
@@ -38,16 +37,12 @@ sub create_glob_and_ref_hashes {
             }
         );
 
-        # *** IMPORTANT ***
-        # We eliminate keys with weight = 0 if defined $weight;
-        prune_keys_with_weight_zero($ref_hash) if defined $weight;
-
         # Load big hash ref_hash_flattened
         $ref_hash_flattened->{$id} = $ref_hash;
 
-        # The idea is to create a $glob_hash with unique key-values
-        # Duplicates will be automatically merged
-        $glob_hash = { %$glob_hash, %$ref_hash };
+        # Discover the vocabulary as we go, without copying it for every
+        # record. Assign positions only after all records have been seen.
+        @{$glob_hash}{ keys %$ref_hash } = values %$ref_hash;
 
         # To keep track of array element indexes
         $count++;

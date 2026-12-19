@@ -41,13 +41,13 @@ function ranking(rows) {
     ['Mean Jaccard', (rows.reduce((total, row) => total + row.jaccard, 0) / rows.length).toFixed(3)],
     ['Mean Hamming', (rows.reduce((total, row) => total + row.hamming, 0) / rows.length).toFixed(2)]])
   add(results, 'p', 'Values summarize only the saved ranking. Select a reference to see all its statistics.' +
-    (weighted ? ' Weighted intersections count matching vector positions, not individual terms.' : ' Shared terms are shown against the target term count.'))
+    ' Shared terms: matches / target terms.' + (weighted ? ' Scores use weights; each retained term counts once.' : ''))
   const bar = add(results, 'div', '', 'toolbar')
   const input = search(bar, 'Find reference')
   const count = add(bar, 'span')
   const previous = add(bar, 'button', 'Previous')
   const next = add(bar, 'button', 'Next')
-  const columns = ['Rank', 'Reference', 'Jaccard', 'Hamming', weighted ? 'Intersection' : 'Shared terms']
+  const columns = ['Rank', 'Reference', 'Jaccard', 'Hamming', 'Shared terms']
   const keys = ['rank', 'reference', 'jaccard', 'hamming', 'intersection']
   const {head, body} = table(results, [])
   let page = 0, index = 0, descending = false
@@ -87,7 +87,7 @@ function ranking(rows) {
       progress.setAttribute('aria-label', 'Jaccard')
       cell.append(row.jaccard.toFixed(3))
       add(tr, 'td', row.hamming)
-      add(tr, 'td', row.weighted ? row.intersection + ' weighted' : row.intersection + ' / ' + row.targetTerms)
+      add(tr, 'td', row.intersection + ' / ' + row.targetTerms)
     }
   }
   previous.onclick = () => { page--; render() }
@@ -175,7 +175,7 @@ function heatmap({matrix, labels, max}, similarity) {
 
 function projection({method, source, parameters, points}) {
   add(results, 'h2', method + ' projection')
-  if (parameters || source !== data.run) add(results, 'p', [parameters, source !== data.run ? 'Linked run: ' + source : ''].filter(Boolean).join(' · '))
+  if (parameters || source !== data.run) add(results, 'p', [parameters, source !== data.run ? 'Linked run: ' + source.slice(0, 8) : ''].filter(Boolean).join(' · '))
   const groups = new Map(points.map(point => [point.group, point.color]))
   const legend = add(results, 'details')
   legend.open = groups.size <= 12
@@ -249,7 +249,7 @@ for (const note of data.notes) add(results, 'p', note)
 if (data.ranking) ranking(data.ranking)
 else cohort(data.matrix)
 add(provenance, 'h2', 'Run provenance')
-add(provenance, 'p', 'Pheno-Ranker ' + data.version + ' · ' + data.date + ' · ' + data.run)
+add(provenance, 'p', 'Pheno-Ranker ' + data.version + ' · ' + data.date + ' · ' + data.run.slice(0, 8))
 if (data.inputs.length) table(provenance, ['Input role','Filename','SHA-256'], data.inputs.map(item => [item.role, item.filename, item.sha256]))
 else add(provenance, 'p', 'Input checksums were not recorded for this run.')
 const options = add(provenance, 'details')

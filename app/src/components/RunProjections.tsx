@@ -46,12 +46,11 @@ export default function RunProjections({job, runs, onSelect, onCreated}: {
   const children = linkedPlots(job, runs)
   const plots = job.conversion === 'cohort' ? [job, ...children] : []
   const skipped = useSkippedPlots(plots)
-  if (job.conversion === 'subcohort') return <p className="alignment-note">{Number(job.options.records)} records from {parent
-    ? <button onClick={() => onSelect(parent.id)}>{parent.name || parent.id.slice(0, 8)}</button>
-    : 'a previous cohort'}. The subset contains original fields, including those excluded from comparison.</p>
-  if (job.conversion === 'projection') return <p className="alignment-note">Source cohort: {parent
-    ? <button onClick={() => onSelect(parent.id)}>{parent.name || parent.id}</button>
-    : `${job.options['source-run']} (not in run history)`}. Method: {String(job.options.projection || 'mds').toUpperCase()}.
+  const sourceLink = parent && <button onClick={() => onSelect(parent.id)}>{parent.name || parent.id.slice(0, 8)}</button>
+  if (job.conversion === 'subcohort') return <p className="alignment-note">{Number(job.options.records)} records from {sourceLink
+    || 'a previous cohort'}. The subset contains original fields, including those excluded from comparison.</p>
+  if (job.conversion === 'projection') return <p className="alignment-note">Source cohort: {sourceLink
+    || `${String(job.options['source-run'] ?? '').slice(0, 8)} (not in run history)`}. Method: {String(job.options.projection || 'mds').toUpperCase()}.
     {job.options.projection === 'umap' && ` Neighbours: ${job.options['n-neighbors'] ?? 30}; minimum distance: ${job.options['min-dist'] ?? 0.3}; seed: ${job.options.seed ?? 42}.`}</p>
   if (job.conversion !== 'cohort' || job.status !== 'completed') return null
   const matrix = job.result?.artifacts.some(item => item.filename === 'matrix.txt')

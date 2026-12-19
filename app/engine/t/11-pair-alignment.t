@@ -40,7 +40,7 @@ like $@, qr/Malformed alignment/, 'rejects malformed CSV rather than displaying 
 
 # Serve a completed run using temporary outputs, including the normal artifact checks.
 my $state = path($tmp, 'runs');
-my $id = 'a' x 40;
+my $id = 'b90161f0-853e-41ef-9e92-07e2c29ee46e';
 my $run = $state->child($id); $run->mkpath;
 my $json = JSON::XS->new->utf8;
 my $status = {id => $id, conversion => 'patient', status => 'completed', created => time,

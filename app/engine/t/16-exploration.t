@@ -55,7 +55,7 @@ $dense->spew_utf8("\t001\t1\t$id\n001\t1\t0.5\t1\n1\t0.5\t1\t0.5\n$id\t1\t0.5\t1
 is(inspect($dense,'jaccard','001')->{neighbors}[0]{id}, $id, 'similarity sorts descending');
 is_deeply(inspect($dense,'jaccard')->{bins}, [0,0,0,0,0,2,0,0,0,1], 'similarity of one in final bin');
 my $state = path($tmp,'state');
-my $job_id = 'e' x 40;
+my $job_id = 'f7a28c33-7857-4304-bbda-8ec4148a0d19';
 my $dir = $state->child($job_id);
 $dir->mkpath;
 $dir->child('status.json')->spew_raw(encode_json({id => $job_id, conversion => 'cohort', status => 'completed',

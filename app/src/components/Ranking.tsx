@@ -39,11 +39,11 @@ export default function Ranking({job, rows, onFull}: {job: Job; rows: Candidate[
       }}/>
     </div>
     <p className="alignment-note">{aligned && 'Select a reference to see its alignment. '}
-      {weighted ? 'Intersection counts weighted positions, not individual terms.' : 'Shared terms: matches / target terms.'}</p>
+      Shared terms: matches / target terms.{weighted && ' Scores use weights; each retained term counts once.'}</p>
     <div className="data-scroll"><table className="result-table ranking-table">
       <thead><tr>{columns.map(([key, title]) => <th key={key} aria-sort={sort.key !== key ? 'none' : sort.descending ? 'descending' : 'ascending'}>
         <button onClick={() => {setSort({key, descending: sort.key === key ? !sort.descending : ['jaccard', 'intersection'].includes(key)}); setPage(0)}}>
-          {weighted && key === 'intersection' ? 'Intersection' : title}{sort.key === key && (sort.descending ? <ArrowDown/> : <ArrowUp/>)}
+          {title}{sort.key === key && (sort.descending ? <ArrowDown/> : <ArrowUp/>)}
         </button>
       </th>)}<th>Statistics</th></tr></thead>
       <tbody>{filtered.slice(offset, offset + tableRows).map(row => {

@@ -40,6 +40,10 @@ changes apply to newly submitted jobs only. An unavailable default folder causes
 an actionable error, rather than silently writing somewhere else. App metadata
 and temporary processing still use the platform's application-data directory.
 
+Each run has a UUID v4. Run labels use the name or the first eight characters
+of the ID. Older run folders with 40-character IDs remain on disk but are not
+listed in history.
+
 Deleting a run offers history-only removal (the default) or permanent deletion
 of history and output files. Custom output parents and original imported files
 are retained. Active jobs and outputs used by active jobs are protected. Bulk

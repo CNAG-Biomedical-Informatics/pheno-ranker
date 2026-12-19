@@ -39,6 +39,5 @@ export function readRanking(text: string): Candidate[] {
 }
 
 export function sharedTerms(row: Candidate) {
-  // INTERSECT counts positions in the weighted binary vector, not distinct terms.
-  return row.weighted ? row.intersection + ' weighted' : row.intersection + ' / ' + row.targetTerms
+  return row.intersection + ' / ' + row.targetTerms
 }

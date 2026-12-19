@@ -171,6 +171,11 @@ where \( X \) is the observed value, \( \mu \) is the estimated mean, and \( \si
 </details>
 ### Variable overlap
 
+**Weights affect Hamming and Jaccard scores, not how many times a variable is counted.**
+A shared variable with weight 5 counts as **one** match. A variable with weight 0
+is excluded from both profiles. Target variables absent from the entire reference
+cohort still count toward the target total.
+
 * `REFERENCE-VARS`: Total number of variables present in the reference.
 * `TARGET-VARS`: Total number of variables present in the target.
 * `INTERSECT`: Number of variables shared by the reference and target.

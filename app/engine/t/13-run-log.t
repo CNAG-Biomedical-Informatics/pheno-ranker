@@ -10,7 +10,7 @@ use Pheno::Ranker::Desktop::Jobs;
 
 my $root = tempdir(CLEANUP => 1);
 my $jobs = Pheno::Ranker::Desktop::Jobs->new(root => $root, worker => abs_path('app/engine/worker.pl'));
-my $id = 'a' x 40;
+my $id = 'b90161f0-853e-41ef-9e92-07e2c29ee46e';
 my $dir = path($root, $id);
 $dir->child('staging')->mkpath;
 my $status = {id=>$id,status=>'running',stages=>[{time=>1,message=>'Reading inputs'}]};

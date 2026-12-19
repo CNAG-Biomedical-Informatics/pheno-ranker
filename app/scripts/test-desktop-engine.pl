@@ -11,7 +11,7 @@ if ( @ARGV && $ARGV[0] eq '--probe' ) {
     no warnings 'once';
     require Config;
     $| = 1;
-    for my $module (qw(IO::Socket::SSL Pheno::Ranker Mojolicious::Lite YAML::XS)) {
+    for my $module (qw(IO::Socket::SSL Pheno::Ranker Mojolicious::Lite UUID::Tiny YAML::XS)) {
         print "Loading $module\n";
         ( my $file = "$module.pm" ) =~ s{::}{/}g;
         require $file;

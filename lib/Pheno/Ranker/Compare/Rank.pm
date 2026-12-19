@@ -12,6 +12,21 @@ use Pheno::Ranker::Compare::Remap qw(guess_label);
 use Exporter 'import';
 our @EXPORT_OK = qw(compare_and_rank);
 
+sub _overlap_counts {
+    use feature 'bitwise';
+    no warnings 'experimental::bitwise';
+    my ( $ref, $tar ) = @_;
+    die "The binary strings must have the same length"
+      unless defined $ref && defined $tar && length($ref) == length($tar);
+
+    # Use one bit per variable, even when weights expand the scoring vectors.
+    # On strings of '0' and '1', OR leaves 0 only for 00, AND leaves 1 only
+    # for 11. The dotted operators treat the vectors as strings, not numbers.
+    my $absent = ( $ref |. $tar ) =~ tr/0//;
+    my $shared = ( $ref &. $tar ) =~ tr/1//;
+    return ( $absent, $shared );
+}
+
 sub compare_and_rank {
     my $arg             = shift;
     my $glob_hash       = $arg->{glob_hash};
@@ -56,12 +71,9 @@ sub compare_and_rank {
         $score->{$key}{hamming} =
           hd_fast( $ref_str_weighted, $tar_str_weighted );
 
-        # Intersect and Jaccard
-        ( $score->{$key}{jaccard}, $score->{$key}{intersect} ) =
+        # Jaccard uses weighted positions, not the distinct count used for coverage.
+        ( $score->{$key}{jaccard} ) =
           jaccard_similarity( $ref_str_weighted, $tar_str_weighted );
-
-        # Load REF number of vars
-        $score->{$key}{reference_vars} = keys %{ $ref_hash->{$key} };
 
         # Add values
         push @{ $stat->{hamming_data} }, $score->{$key}{hamming};
@@ -89,36 +101,22 @@ sub compare_and_rank {
     my %info;
     my $length_align = length($tar_str_weighted);
     my $weight_bool  = $weight ? 'True' : 'False';
-    my @alignments_ascii;
-    my $alignment_str_csv;
-    my @alignments_csv = join ';',
-      qw/id ref indicator tar weight hamming-distance json-path label/;
+    my $tar_str      = $tar_binary_hash->{$tar}{binary_digit_string};
+    my ( $sorted_keys, @labels, @dataframe, @alignments_ascii, @alignments_csv );
+    if ( defined $align ) {
+        # Labels and paths follow the same order used to encode the bits.
+        $sorted_keys = $arg->{sorted_keys_glob_hash} // [ sort keys %$glob_hash ];
+        @labels = map {
+            exists $nomenclature->{$_} ? $nomenclature->{$_} : guess_label($_)
+        } @$sorted_keys;
+        die "Mismatch between variables and labels" if @$sorted_keys != @labels;
 
-    # The dataframe will have two header lines
-    # *** IMPORTANT ***
-    # nsort does not yield same results as canonical from JSON::XS
-    # NB: we're sorting here and in create_binary_digit_string()
-    my @sort_keys_glob_hash = sort keys %{$glob_hash};
-
-    # Creating @labels array from {id,label}, or guess_label()
-    my @labels =
-      map { exists $nomenclature->{$_} ? $nomenclature->{$_} : guess_label($_) }
-      @sort_keys_glob_hash;
-
-    # Die if #elements in arrays differ
-    die "Mismatch between variables and labels"
-      if @sort_keys_glob_hash != @labels;
-
-    # Labels
-    # NB: there is a comma in 'Serum Glutamic Pyruvic Transaminase, CTCAE'
-    my @dataframe = join ';', 'Id', @labels;
-
-    # Variables (json path)
-    push @dataframe, join ';', 'Id', @sort_keys_glob_hash;
-
-    # 0/1
-    push @dataframe, join ';', qq/T|$tar/,
-      ( split //, $tar_binary_hash->{$tar}{binary_digit_string} );  # Add Target
+        push @alignments_csv, join ';',
+          qw/id ref indicator tar weight hamming-distance json-path label/;
+        push @dataframe, join ';', 'Id', @labels;
+        push @dataframe, join ';', 'Id', @$sorted_keys;
+        push @dataframe, join ';', qq/T|$tar/, ( split //, $tar_str );
+    }
 
     # Sort %score by value and load results
     my $count = 1;
@@ -136,27 +134,28 @@ sub compare_and_rank {
       )
     {
 
-        say "$count: Creating alignment <id:$key>" if $self->{verbose};
+        my ( $n_00, $intersect, $alignment_str_ascii, $alignment_arr_csv );
+        if ( defined $align ) {
+            say "$count: Creating alignment <id:$key>" if $self->{verbose};
+            ( $n_00, $alignment_str_ascii, $alignment_arr_csv, $intersect ) =
+              create_alignment(
+                {
+                    ref_key               => $key,
+                    ref_str_weighted      => $ref_binary_hash->{$key}{binary_digit_string_weighted},
+                    tar_str_weighted      => $tar_str_weighted,
+                    glob_hash             => $glob_hash,
+                    sorted_keys_glob_hash => $sorted_keys,
+                    labels                => \@labels
+                }
+              );
+        }
+        else {
+            ( $n_00, $intersect ) = _overlap_counts(
+                $ref_binary_hash->{$key}{binary_digit_string}, $tar_str );
+        }
 
-        # Create ASCII alignment
-        # NB: We need it here to get $n_00
-        my ( $n_00, $alignment_str_ascii, $alignment_arr_csv ) =
-          create_alignment(
-            {
-                ref_key          => $key,
-                ref_str_weighted =>
-                  $ref_binary_hash->{$key}{binary_digit_string_weighted},
-                tar_str_weighted      => $tar_str_weighted,
-                glob_hash             => $glob_hash,
-                sorted_keys_glob_hash => \@sort_keys_glob_hash,
-                labels                => \@labels
-            }
-          );
-
-     # *** IMPORTANT ***
-     # The LENGTH of the alignment is based on the #variables in the REF-COHORT
-     # Compute estimated av and dev for binary_string of L = length_align - n_00
-     # Corrected length_align L = length_align - n_00
+        # LENGTH subtracts the number of jointly absent variables from the
+        # weighted vector length, just as when the full alignment is requested.
         my $length_align_corrected = $length_align - $n_00;
 
         #$estimated_average, $estimated_std_dev
@@ -187,10 +186,7 @@ sub compare_and_rank {
         my $jaccard_p_value_from_z_score =
           p_value_from_z_score( 1 - $jaccard_z_score );
 
-        # Compute Intersect-Rate (I/T) * 100
-        #         Completeness   (T/R) * 100
-        my $reference_vars = $score->{$key}{reference_vars};
-        my $intersect      = $score->{$key}{intersect};
+        my $reference_vars = keys %{ $ref_hash->{$key} };
         my $intersect_rate =
           ( $target_vars == 0 ) ? 0 : ( $intersect / $target_vars ) * 100;
         my $completeness =

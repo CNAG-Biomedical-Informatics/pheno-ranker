@@ -12,6 +12,7 @@ use Types::Standard qw(Int Enum Bool);
 use File::ShareDir::ProjectDistDir qw(dist_dir);
 use Pheno::Ranker::IO;
 use Pheno::Ranker::Compare;
+use Pheno::Ranker::Compare::Encoding qw(build_variable_index encode_records);
 use Pheno::Ranker::Metrics;
 use Pheno::Ranker::Graph;
 use Pheno::Ranker::Config;
@@ -182,9 +183,7 @@ sub run {
 
     $self->_validate_output_directories;
 
-    my (
-        $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize, $weight
-    );
+    my ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize, $weight, $index );
 
     if ( $self->_has_precomputed_data ) {
         ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize ) =
@@ -202,19 +201,8 @@ sub run {
         $weight = validate_json( $self->{weights_file} );
         $self->_maybe_load_hpo;
 
-        my ( $coverage_stats, $glob_hash_computed, $ref_hash_computed,
-            $ref_binary_hash_computed, $hash2serialize_computed )
-          = $self->_compute_cohort_metrics(
-            $ref_data,
-            $weight,
-            $self->{primary_key},
-            $self->{target_file}
-          );
-
-        $glob_hash       = $glob_hash_computed;
-        $ref_hash        = $ref_hash_computed;
-        $ref_binary_hash = $ref_binary_hash_computed;
-        $hash2serialize  = $hash2serialize_computed;
+        ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize, $index ) =
+          $self->_compute_cohort_metrics( $ref_data, $weight );
     }
 
     $self->_maybe_run_cohort_comparison($ref_binary_hash);
@@ -222,6 +210,7 @@ sub run {
     $self->_maybe_process_patient(
         {
             weight          => $weight,
+            variable_index  => $index,
             glob_hash       => $glob_hash,
             ref_hash        => $ref_hash,
             ref_binary_hash => $ref_binary_hash,
@@ -349,6 +338,7 @@ sub _maybe_process_patient {
             target_file     => $self->{target_file},
             primary_key     => $self->{primary_key},
             weight          => $computed->{weight},
+            variable_index  => $computed->{variable_index},
             glob_hash       => $computed->{glob_hash},
             ref_hash        => $computed->{ref_hash},
             ref_binary_hash => $computed->{ref_binary_hash},
@@ -367,6 +357,12 @@ sub _maybe_process_patient {
 sub _maybe_export_hashes {
     my ( $self, $hash2serialize ) = @_;
     return 1 unless defined $self->{export};
+
+    # Patient exports store weights as JSON strings. Preserve that format
+    # independently of whether the alignment CSV stringifies them.
+    if ( $self->{target_file} ) {
+        $_ = "$_" for values %{ $hash2serialize->{glob_hash} };
+    }
 
     # Use the same feature keys and fallback as alignment; never alter vector data.
     $hash2serialize->{labels} = {
@@ -447,7 +443,7 @@ sub _load_reference_cohort_data {
 # per-individual hashes along with their one-hot encoded version.
 # ============================================================
 sub _compute_cohort_metrics {
-    my ( $self, $ref_data, $weight, $primary_key, $target_file ) = @_;
+    my ( $self, $ref_data, $weight ) = @_;
     my $export = $self->{export};
 
     # We have to check if we have BFF|PXF or others (unless defined at config)
@@ -471,23 +467,17 @@ sub _compute_cohort_metrics {
     # Restructure PXF
     restructure_pxf_interpretations( $ref_data, $context );
 
-    # First we create:
-    # - $glob_hash => hash with all the COHORT keys possible
-    # - $ref_hash  => BIG hash with all individiduals' keys "flattened"
-
+    # Discover the vocabulary and keep each record's flattened variables.
     my ( $glob_hash, $ref_hash ) =
       create_glob_and_ref_hashes( $ref_data, $weight, $context );
 
-    # Limit the number of variables if > $self-{max_number_vars}
-    # *** IMPORTANT ***
-    # Change only performed in $glob_hash
+    # Sampling narrows the vocabulary, not the individual records.
     if ( keys %$glob_hash > $context->{max_number_vars} ) {
         $glob_hash = randomize_variables( $glob_hash, $context );
     }
 
-    # Second we peform one-hot encoding for each individual
-    my $ref_binary_hash =
-      create_binary_digit_string( $export, $weight, $glob_hash, $ref_hash );
+    my $index           = build_variable_index( $glob_hash, $weight );
+    my $ref_binary_hash = encode_records( $export, $index, $ref_hash );
 
     # Hashes to be serialized to JSON if <--export>
     my $hash2serialize = {
@@ -496,10 +486,9 @@ sub _compute_cohort_metrics {
         ref_binary_hash => $ref_binary_hash,
         coverage_stats  => $coverage_stats
     };
-    return (
-        $coverage_stats,  $glob_hash, $ref_hash,
-        $ref_binary_hash, $hash2serialize
-    );
+    # Only patient mode needs the index again, to encode the target.
+    return ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize,
+        $self->{target_file} ? $index : undef );
 }
 
 # ============================================================
@@ -548,25 +537,24 @@ sub _process_patient_data {
         )
     };
 
-    # *** IMPORTANT ***
-    # The target binary is created from matches to $glob_hash
-    # Thus, it does not include variables ONLY present in TARGET
-
-    my $tar_binary_hash =
-      create_binary_digit_string( $export, $weight, $glob_hash, $tar_hash );
+    # Precomputed references store the vocabulary, not the temporary index.
+    my $index = $params->{variable_index}
+      // build_variable_index( $glob_hash, $weight );
+    my $tar_binary_hash = encode_records( $export, $index, $tar_hash );
     my (
         $results_rank,        $results_align, $alignment_ascii,
         $alignment_dataframe, $alignment_csv
       )
       = compare_and_rank(
         {
-            glob_hash       => $glob_hash,
-            ref_hash        => $ref_hash,
-            tar_hash        => $tar_hash,
-            ref_binary_hash => $ref_binary_hash,
-            tar_binary_hash => $tar_binary_hash,
-            weight          => $weight,
-            self            => $context
+            glob_hash             => $glob_hash,
+            sorted_keys_glob_hash => $index->{keys},
+            ref_hash              => $ref_hash,
+            tar_hash              => $tar_hash,
+            ref_binary_hash       => $ref_binary_hash,
+            tar_binary_hash       => $tar_binary_hash,
+            weight                => $weight,
+            self                  => $context
         }
       );
     say join "\n", @$results_rank if $cli;

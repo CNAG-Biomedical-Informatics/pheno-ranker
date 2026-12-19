@@ -17,6 +17,7 @@ use Mojo::Util qw(sha1_sum);
 use Path::Tiny qw(path);
 use POSIX qw(WNOHANG);
 use Symbol qw(gensym);
+use UUID::Tiny qw(create_uuid_as_string UUID_V4);
 use Pheno::Ranker::Desktop::Service qw(execute execute_files catalog);
 use Pheno::Ranker::Desktop::Safety qw(assess);
 use Pheno::Ranker::Desktop::Limits qw(limits);
@@ -26,6 +27,7 @@ use Pheno::Ranker::Desktop::Atomic qw(write_atomically);
 
 my $JSON = JSON::XS->new->utf8->canonical->pretty;
 my $MAX_CONCURRENT_JOBS = 16;
+my $RUN_ID = qr/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/;
 
 sub _validate_job_limit {
     my ($value, $maximum) = @_;
@@ -65,7 +67,7 @@ sub _read {
     my $lock = _metadata_lock($file, LOCK_SH);
     return $JSON->decode(path($file)->slurp_raw);
 }
-sub _id { sha1_sum(join ':', $$, rand(), time(), {}) }
+sub _token { sha1_sum(join ':', $$, rand(), time(), {}) }
 sub _resolved_path {
     my ($value) = @_;
     return unless defined $value;
@@ -161,15 +163,12 @@ sub new {
     $self->{limits}=limits($settings->{limits});
     $self->{max_concurrent_jobs} = $self->{max_allowed_jobs}
       if $self->{max_concurrent_jobs} > $self->{max_allowed_jobs};
-    my %worker_locks;
     # Preflight all runs before changing any state. A surviving child still owns
     # its run even if its former supervisor's store lock has been released.
-    for my $dir (path($self->{root})->children) {
-        next unless $dir->basename =~ /\A[a-f0-9]{40}\z/ && -f "$dir/status.json";
-        $worker_locks{"$dir"} = _worker_lock($dir);
-    }
-    for my $dir (path($self->{root})->children) {
-        next unless -f "$dir/status.json";
+    my @runs = grep { $_->basename =~ $RUN_ID && !-l $_ && -f "$_/status.json" }
+        path($self->{root})->children;
+    my @worker_locks = map { _worker_lock($_) } @runs;
+    for my $dir (@runs) {
         my $status = eval { _read("$dir/status.json") } or next;
         $status = _recover_publication($dir, $status);
         if ($status->{status} =~ /\A(?:queued|running|cancelling)\z/) {
@@ -216,7 +215,7 @@ sub register_file {
     die "Select an existing file or directory\n" if !defined($file) || ref($file) || -l $file;
     my $resolved = _resolved_path($file);
     die "Selected location is unavailable\n" unless $resolved && (-f $resolved || -d $resolved);
-    my $id = _id();
+    my $id = _token();
     $self->{grants}{$id} = $resolved;
     return { id => $id, filename => path($resolved)->basename, displayPath=>$resolved,
         directory => -d $resolved ? JSON::XS::true : JSON::XS::false,
@@ -278,9 +277,9 @@ sub submit {
     die "Default results folder is unavailable or has changed. Choose another folder in Settings or Setup.\n"
       if defined($destination) && (!-d $destination || -l $destination || !_same_path(abs_path($destination),$destination));
     die "Output destination must be a directory\n" if defined($destination) && !-d $destination;
-    my $id = _id();
+    my $id = create_uuid_as_string(UUID_V4);
     my $dir = path($self->{root}, $id);
-    $dir->mkpath({mode => 0700});
+    mkdir "$dir", 0700 or die "Cannot create run directory: $!\n";
     my ($reference) = (@{$files{reference} || []}, @{$files{precomputed} || []});
     my $origin = $reference && $reference->{sourceRun};
     my $status = { id => $id, conversion => $conversion, status => 'queued', created => time(),
@@ -305,9 +304,9 @@ sub submit {
 
 sub _directory {
     my ($self, $id) = @_;
-    die "Unknown run\n" unless defined($id) && !ref($id) && $id =~ /\A[a-f0-9]{40}\z/;
+    die "Unknown run\n" unless defined($id) && !ref($id) && $id =~ $RUN_ID;
     my $dir = path($self->{root}, $id);
-    die "Unknown run\n" unless -d $dir;
+    die "Unknown run\n" unless -d $dir && !-l $dir;
     my $lock = _metadata_lock($dir->child('status.json'), LOCK_SH);
     die "Unknown run\n" unless -f $dir->child('status.json');
     return $dir;
@@ -441,7 +440,7 @@ sub list {
     my ($self, %args)=@_;
     my $runs = [sort { $b->{created} <=> $a->{created} } map { $self->status($_->basename) }
         grep {
-            if ($_->basename =~ /\A[a-f0-9]{40}\z/ && -d $_) {
+            if ($_->basename =~ $RUN_ID && -d $_ && !-l $_) {
                 my $lock = _metadata_lock($_->child('status.json'), LOCK_SH);
                 -f $_->child('status.json');
             }
@@ -656,7 +655,7 @@ sub save_mapping {
     my ($self,$text)=@_;
     die "YAML text is missing or too large\n" if !defined($text) || ref($text) || length($text)>1048576;
     my $directory=path($self->{root},'mappings'); $directory->mkpath({mode=>0700});
-    my $file=$directory->child(_id().'.yaml');
+    my $file=$directory->child(_token().'.yaml');
     $file->spew_utf8($text);
     my $ok=eval {
         require YAML::XS;
@@ -720,7 +719,7 @@ sub perform {
             # exports cannot expose a half-written run directory.
             my $sibling=path(_resolved_path(path($job->{destination},'.pheno-ranker-'.$status->{id})));
             die "Output staging directory already exists\n" if -e $sibling;
-            my $owner = _id();
+            my $owner = _token();
             my $completed = {%$status, status=>'completed', result=>$result, directory=>"$final",
                 fingerprints=>\@fingerprints, engineVersion=>$Pheno::Ranker::Version::VERSION, finished=>time()};
             # Journal ownership before copying large outputs. Recovery publishes
@@ -738,7 +737,7 @@ sub perform {
             rename $sibling,$final or die "Could not publish output directory\n";
             remove_tree($staging);
         } else {
-            my $owner = _id();
+            my $owner = _token();
             my $completed = {%$status, status=>'completed', result=>$result, directory=>"$final",
                 fingerprints=>\@fingerprints, engineVersion=>$Pheno::Ranker::Version::VERSION, finished=>time()};
             $staging->child('.pheno-ranker-owner')->spew_raw($owner);

@@ -25,11 +25,11 @@ beforeEach(() => {
   vi.mocked(api.download).mockImplementation(async id => ({text: async () => id === 'a' ? before : after} as Blob))
 })
 
-it('preserves leading zeros and distinguishes weighted positions from distinct terms', () => {
+it('preserves leading zeros and shows distinct shared terms with or without weights', () => {
   const [unweighted] = readRanking(before)
   expect(unweighted.reference).toBe('001')
   expect(sharedTerms(unweighted)).toBe('1 / 3')
-  expect(sharedTerms(readRanking((header + first).replace('False', 'True').replace('7\t1', '7\t8'))[0])).toBe('8 weighted')
+  expect(sharedTerms(readRanking((header + first).replace('False', 'True'))[0])).toBe('1 / 3')
   expect(() => readRanking(header + first + first)).toThrow(/ranking/)
   expect(() => readRanking(header + first.replace('0.125', 'NaN'))).toThrow(/ranking/)
   expect(() => readRanking(header + first + second.replace('\tT\t', '\tU\t'))).toThrow(/ranking/)
