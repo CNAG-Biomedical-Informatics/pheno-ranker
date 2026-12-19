@@ -24,7 +24,7 @@ my $desktop = (0 + $1).'.'.(0 + $2).'.0';
 my $tag = shift;
 die "Release tag must equal VERSION ($version)\n" if defined($tag) && $tag ne $version;
 die "Unexpected arguments\n" if @ARGV;
-for my $file ('lib/Pheno/Ranker.pm', 'lib/Pheno/Ranker/Version.pm') {
+for my $file ('lib/Pheno/Ranker.pm', 'lib/Pheno/Ranker/Version.pm', 'lib/Pheno/Ranker/CLI.pm') {
     my ($core) = read_file($file) =~ /our\s+\$VERSION\s*=\s*'([^']+)'/;
     die "Version mismatch in $file\n" unless defined($core) && $core eq $version;
 }

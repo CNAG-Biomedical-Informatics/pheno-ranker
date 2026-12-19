@@ -8,7 +8,7 @@ use Cwd qw(abs_path);
 
 my $script = abs_path('app/scripts/check-release.pl');
 my $root = path(tempdir(CLEANUP => 1));
-my @files = qw(VERSION Changes lib/Pheno/Ranker.pm lib/Pheno/Ranker/Version.pm
+my @files = qw(VERSION Changes lib/Pheno/Ranker.pm lib/Pheno/Ranker/Version.pm lib/Pheno/Ranker/CLI.pm
     app/package.json app/package-lock.json app/src-tauri/tauri.conf.json
     app/src-tauri/Cargo.toml app/src-tauri/Cargo.lock);
 for my $name (@files) {

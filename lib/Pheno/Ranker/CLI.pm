@@ -11,9 +11,8 @@ use POSIX           qw(strftime);
 use Sys::Hostname   qw(hostname);
 use Term::ANSIColor qw(:constants);
 
-use Pheno::Ranker::Version ();
-
-my $VERSION = $Pheno::Ranker::Version::VERSION;
+# PAUSE reads this literal without loading the CLI.
+our $VERSION = '1.10';
 
 Getopt::Long::Configure('no_ignore_case');
 
@@ -271,7 +270,7 @@ sub logical_cpu_count {
 }
 
 sub write_log {
-    my ( $log, $data, $VERSION, $summary ) = @_;
+    my ( $log, $data, $version, $summary ) = @_;
 
     my $threadshost = logical_cpu_count();
     $threadshost = 0 + $threadshost;
@@ -281,7 +280,7 @@ sub write_log {
         threadshost => $threadshost,
         hostname    => hostname,
         id          => time . substr( "00000$$", -5 ),
-        version     => $VERSION,
+        version     => $version,
              user   => $ENV{'LOGNAME'}
           || $ENV{'USER'}
           || $ENV{'USERNAME'}
@@ -301,12 +300,12 @@ sub write_log {
 }
 
 sub program_header {
-    my $VERSION = shift;
+    my $version = shift;
     my $str     = <<EOF;
 ****************************************
 *   Rank against cohort(s) (BFF/PXF)   *
 *          - PHENO-RANKER -            *
-*          Version: $VERSION              *
+*          Version: $version              *
 *   (C) 2023-2025 Manuel Rueda, PhD    *
 *       The Artistic License 2.0       *
 ****************************************

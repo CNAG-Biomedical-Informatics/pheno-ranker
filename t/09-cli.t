@@ -14,6 +14,8 @@ use Pheno::Ranker::Version ();
 my $cli = Pheno::Ranker::CLI->new( pod_file => catfile( 'bin', 'pheno-ranker' ) );
 
 subtest 'loading the CLI does not initialize analysis dependencies' => sub {
+    is $Pheno::Ranker::CLI::VERSION, $Pheno::Ranker::Version::VERSION,
+      'CLI package version matches the distribution';
     ok !exists $INC{'Pheno/Ranker.pm'}, 'analysis engine is not loaded';
     ok !exists $INC{'Pheno/Ranker/Metrics.pm'}, 'Inline C metrics are not loaded';
     ok !exists $INC{'Pheno/Ranker/Options.pm'}, 'analysis options are not loaded';
