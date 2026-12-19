@@ -300,6 +300,16 @@
 .follow-ups .result-actions:empty, .follow-ups:empty { display:none; }
 .follow-ups section:has(.projection-form) { flex-basis:100%; }
 .output-pane .cohort-views { margin-bottom:8px; }
+.reference-summary { margin:0 0 12px; font-size:12px; }
+.reference-summary > summary { cursor:pointer; color:var(--desk-accent); }
+.feature-matrix { max-width:620px; margin:12px 0; border:1px solid var(--desk-line); border-radius:7px; overflow:hidden; background:var(--desk-panel); }
+.feature-matrix header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:var(--desk-chrome); padding:12px 16px; }
+.feature-matrix h2 { margin:0; font-size:14px; }
+.feature-matrix header span { color:var(--desk-accent); font-size:12px; font-weight:600; }
+.feature-matrix table { width:100%; border-collapse:collapse; font-size:13px; }
+.feature-matrix th, .feature-matrix td { padding:9px 16px; text-align:left; font-weight:400; border-top:1px solid var(--desk-line); }
+.feature-matrix td { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+.feature-matrix p { color:var(--desk-muted); margin:0; padding:10px 16px; border-top:1px solid var(--desk-line); font-size:12px; line-height:1.55; }
 .output-pane .result-actions { font-size:12px; }
 .output-pane .output-workspace { border-radius:7px; }
 .output-pane .chart-options { padding:6px 12px; }

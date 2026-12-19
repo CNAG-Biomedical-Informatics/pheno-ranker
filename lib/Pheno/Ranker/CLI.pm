@@ -29,7 +29,7 @@ sub run {
     my $ranker = Pheno::Ranker->new($data);
     $ranker->run;
 
-    write_log( $data->{log} ? $data->{log} : 'pheno-ranker-log.json', $data, $VERSION )
+    write_log( $data->{log} ? $data->{log} : 'pheno-ranker-log.json', $data, $VERSION, $ranker->run_summary )
       if defined $data->{log};
 
     return 0;
@@ -74,6 +74,7 @@ sub parse_args {
         'graph-max-weight=f'                 => \my $graph_max_weight,
         'sort-by=s'                          => \my $sort_by,
         'similarity-metric-cohort=s'         => \my $similarity_metric_cohort,
+        'cohort-engine=s'                    => \my $cohort_engine,
         'matrix-format=s'                    => \my $matrix_format,
         'patients-of-interest|poi=s{1,}'     => \my @patients_of_interest,
         'poi-out-dir=s'                      => \my $poi_out_dir,
@@ -104,6 +105,9 @@ sub parse_args {
         -message => "Please specify a reference-cohort(s) with <--r>\n",
         -exitval => 1
     ) unless ( @reference_files || $precomputed_ref_prefix );
+
+    die "--cohort-engine must be auto, packed or inverted\n"
+      if defined $cohort_engine && $cohort_engine !~ /\A(?:auto|packed|inverted)\z/;
 
     $self->_pod2usage(
         -message => "<--graph-stats> only works in conjunction with <--cytoscape-json>\n",
@@ -198,6 +202,7 @@ sub parse_args {
         max_number_vars                    => $max_number_vars,
         sort_by                            => $sort_by,
         similarity_metric_cohort           => $similarity_metric_cohort,
+        cohort_engine                      => $cohort_engine,
         matrix_format                      => $matrix_format,
         patients_of_interest               => \@patients_of_interest,
         poi_out_dir                        => $poi_out_dir,
@@ -266,7 +271,7 @@ sub logical_cpu_count {
 }
 
 sub write_log {
-    my ( $log, $data, $VERSION ) = @_;
+    my ( $log, $data, $VERSION, $summary ) = @_;
 
     my $threadshost = logical_cpu_count();
     $threadshost = 0 + $threadshost;
@@ -288,7 +293,7 @@ sub write_log {
     Pheno::Ranker::IO::write_json(
         {
             filepath => $log,
-            data     => { info => $info, data => $data }
+            data     => { info => $info, data => $data, summary => $summary }
         }
     );
 

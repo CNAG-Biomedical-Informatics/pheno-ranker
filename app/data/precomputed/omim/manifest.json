@@ -7,10 +7,17 @@
       "phenotypicFeatures": 6471,
       "subject": 6471
     },
+    "feature_matrix": {
+      "average_shared_variables_per_pair": 1.19591596032901,
+      "average_variables_per_record": 21.3909751197651,
+      "density_percent": 0.247380306693247,
+      "global_variables": 8647,
+      "records": 6471
+    },
     "format": "PXF"
   },
   "dataset": "omim",
-  "engineVersion": "1.09",
+  "engineVersion": "1.10",
   "files": {
     "omim.cohort.ref_binary_hash.json.gz": {
       "bytes": 1233982,
@@ -19,10 +26,10 @@
       "uncompressedSha256": "d9749d458e50977368ed275486f58f9a89b7e3a69c95cb936efba33c134f5f21"
     },
     "omim.coverage_stats.json.gz": {
-      "bytes": 121,
-      "sha256": "a00e0126ab6cc7eb8161485d96beef9a1a19e353c99e95eb5eb26e9c2f031f19",
-      "uncompressedBytes": 156,
-      "uncompressedSha256": "69bcbbee0273004af9b16ee751f4443ab5fe741d41634788dc5bca666b41ce18"
+      "bytes": 236,
+      "sha256": "57284b1e88e460d37eaaa0c77824e1ebacd0c80ad7ef6b678fd71cac5b02d46c",
+      "uncompressedBytes": 406,
+      "uncompressedSha256": "a7f23b81a86ae88e363cd7bd3437f666bdc6e79c1135fce9d3c0a9d697d92b49"
     },
     "omim.glob_hash.json.gz": {
       "bytes": 47762,

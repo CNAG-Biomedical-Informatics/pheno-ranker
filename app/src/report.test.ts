@@ -34,6 +34,16 @@ beforeEach(() => {
   })))
 })
 
+it('includes reference statistics separately from the result matrix in offline reports', async () => {
+  const summary = {cohort_engine: 'packed' as const, precomputed: 'intersections' as const,
+    feature_matrix: {records: 2, global_variables: 3, average_variables_per_record: 2.5,
+      density_percent: 100 * 5 / 6, average_shared_variables_per_pair: 2}}
+  const job = {...base, result: {...base.result!, meta: {summary}}}
+  const data = await collectReport(job, undefined, 'viridis', 1)
+  expect(data.featureMatrix).toContainEqual(['Feature matrix density', '83.33%'])
+  expect(data.scoringMethod).toBe('Packed (precomputed pair counts)')
+})
+
 it('only embeds completed plots derived from this cohort, never local paths or logs', async () => {
   const unrelated = {...linked, id: 'other', options: {'source-run': 'elsewhere'}}
   const data = await collectReport(base, undefined, 'viridis', 1, [linked, unrelated, {...linked, id: 'cancelled', status: 'cancelled'}])

@@ -186,4 +186,25 @@ When working with a target patient's data from a JSON file, it is flattened usin
 
 ## Step 5: Compute metrics
 
-Compute different metrics depending on _cohort_ or _target_ mode.
+In [cohort mode](/cohort), Pheno-Ranker [selects an engine automatically](/cohort-benchmarks#automatic-selection).
+The `packed` engine compares pairs of binary vectors directly. The
+`inverted` engine uses the same vectors from Step 3, but reads them by column. For each column,
+it lists the records with a `1`. A variable with weight three contributes
+three columns to both engines.
+
+For example, consider two records:
+
+| Record | HP:0001250 | HP:0001263 | HP:0004322 |
+| --- | ---: | ---: | ---: |
+| A | 1 | 0 | 1 |
+| B | 1 | 1 | 1 |
+
+The first and third columns list both A and B. The second lists only B.
+Counting the lists they share gives **two shared features**. A has two
+features and B has three, so the scores are:
+
+- **Hamming distance:** `2 + 3 - 2 × 2 = 1`.
+- **Jaccard similarity:** `2 / (2 + 3 - 2) = 0.666667`.
+
+This changes how Pheno-Ranker counts shared features, not the encoding or the
+metrics. [Patient mode](/patient) uses its own ranking and alignment calculations.

@@ -1,6 +1,7 @@
 import type {Job, Operation} from './types'
 import {download, matrixSummary} from './api'
 import {runSettings, savedRanking} from './comparison'
+import {featureMatrixRows, scoringMethod} from './featureMatrix'
 import {cohortLookup, linkedPlots, palettes, type MatrixSummary, type Palette} from './exploration'
 import type {Candidate} from './ranking'
 import reportCss from './report/style.css?raw'
@@ -11,6 +12,7 @@ export type ReportData = {
   run: string; mode: 'patient' | 'cohort'; name: string; date: string; version: string
   inputs: {role: string; filename: string; sha256: string}[]
   settings: [string, string][]; ranking?: Candidate[]; matrix?: MatrixSummary
+  featureMatrix?: [string, string][]; scoringMethod?: string
   colors: string[]; projections: {method: string; source: string; parameters: string; points: Point[]}[]
   notes: string[]
 }
@@ -26,6 +28,11 @@ export async function collectReport(job: Job, spec: Operation | undefined, palet
     colors: palettes[palette].colors, projections: [], notes: [],
   }
   if (job.result?.warnings.length || job.safety?.warnings.length) data.notes.push('This run has warnings. Review the original run in Desktop before interpreting the results.')
+  const summary = job.result?.meta?.summary
+  if (summary?.feature_matrix) {
+    data.featureMatrix = featureMatrixRows(summary)
+    data.scoringMethod = scoringMethod(summary)
+  }
   if (mode === 'patient') {
     data.ranking = await savedRanking(job, previewMiB)
   } else {

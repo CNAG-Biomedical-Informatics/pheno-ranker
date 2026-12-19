@@ -3,6 +3,7 @@ Revision history for Perl distribution Pheno-Ranker
 1.10 2026-12-19T00:00:00Z (Manuel Rueda <mrueda@cpan.org>)
 
  - Optimized binary vector construction, patient ranking, and cohort comparisons
+ - Added automatic cohort engine selection and feature matrix statistics
  - Added --export-compact for reusable unweighted references
  - Added optional gzip compression for matrices, rankings, and JSON exports
  - Fixed patient-mode coverage to count distinct variables regardless of weight

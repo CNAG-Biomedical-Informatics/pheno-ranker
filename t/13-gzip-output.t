@@ -14,6 +14,8 @@ my $dir = path(tempdir(CLEANUP => 1));
 my $cli = Pheno::Ranker::CLI->new(pod_file => 'bin/pheno-ranker');
 my @records = map { +{id => "R\x{3b1}$_", subject => {id => "R$_"},
     phenotypicFeatures => [{type => {id => "HP:000000$_", label => "Label $_"}}]} } 1 .. 3;
+# Avoid ties when comparing the output of two independent rankings byte for byte.
+push @{ $records[1]{phenotypicFeatures} }, $records[0]{phenotypicFeatures}[0];
 write_json({filepath => "$dir/source.json", data => \@records});
 write_json({filepath => "$dir/target.json", data => $records[0]});
 my @ref = ('-r', "$dir/source.json");

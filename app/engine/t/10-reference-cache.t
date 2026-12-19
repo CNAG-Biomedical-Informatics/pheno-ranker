@@ -18,7 +18,7 @@ for my $dataset (qw(omim orpha)) {
         my $plan = sub {Pheno::Ranker::Desktop::ReferenceCache::plan(root(), $operation, $_[0] || $files, $_[1] || $defaults)};
         is $plan->()->{mode}, 'cached', "$dataset $operation defaults reuse cache";
         for my $pair (['similarity-metric-cohort', 'jaccard'], ['sort-by', 'hamming'], ['max-out', 3],
-            ['graph-min-weight', 0.3], ['projection', 'umap'], ['matrix-format', 'mtx'],
+            ['graph-min-weight', 0.3], ['projection', 'umap'], ['matrix-format', 'mtx'], ['cohort-engine', 'auto'],
             ['export', JSON::XS::true], ['max-matrix-records-in-ram', 0]) {
             is $plan->(undef, {%$defaults, $pair->[0] => $pair->[1]})->{mode}, 'cached', "$pair->[0] reuses $dataset cache";
         }
@@ -72,7 +72,7 @@ my $metadata = JSON::XS::decode_json($manifest->slurp_raw);
     my $out = path(tempdir(CLEANUP => 1));
     my $restore = sub { Pheno::Ranker::Desktop::ReferenceCache::restore_cohort($plan->(), $_[0], "$out") };
     for my $options ({'matrix-format'=>'mtx'}, {'similarity-metric-cohort'=>'jaccard'},
-                     {'cytoscape-json'=>1}, {'graph-stats'=>1}) {
+                     {'cytoscape-json'=>1}, {'graph-stats'=>1}, {'cohort-engine'=>'packed'}, {'cohort-engine'=>'inverted'}) {
         ok !$restore->($options), 'non-default matrix or graph uses normal computation';
     }
     ok $restore->({}), 'dense Hamming allowed without exports';

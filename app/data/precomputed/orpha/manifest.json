@@ -7,10 +7,17 @@
       "phenotypicFeatures": 2402,
       "subject": 2402
     },
+    "feature_matrix": {
+      "average_shared_variables_per_pair": 0.984718759634221,
+      "average_variables_per_record": 29.4895920066611,
+      "density_percent": 0.416814021295563,
+      "global_variables": 7075,
+      "records": 2402
+    },
     "format": "PXF"
   },
   "dataset": "orpha",
-  "engineVersion": "1.09",
+  "engineVersion": "1.10",
   "files": {
     "orpha.cohort.ref_binary_hash.json.gz": {
       "bytes": 540162,
@@ -19,10 +26,10 @@
       "uncompressedSha256": "7ca5f8b8de281b8efc01b9edce23f39fc658fec1cbb82ec6fbcb24e44570b5d2"
     },
     "orpha.coverage_stats.json.gz": {
-      "bytes": 121,
-      "sha256": "974765cb4fc1fb986ed0fe7c94c3f7f006fb9607e8d79eea041fe4f276a012a6",
-      "uncompressedBytes": 156,
-      "uncompressedSha256": "0013de89cfe42d5dc1df0be89160ba22f92f7411a19f6e0831b7798cf1d37b2a"
+      "bytes": 235,
+      "sha256": "f8a5e35cf4dee81c439789b8c9076b90c3f9846293608723601f6f59c0d50868",
+      "uncompressedBytes": 407,
+      "uncompressedSha256": "cc1df13bb25b3a1cbe7eb4175c235b8641749a02b77e0eaf15358652482bd1ff"
     },
     "orpha.glob_hash.json.gz": {
       "bytes": 39105,

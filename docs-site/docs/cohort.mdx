@@ -29,7 +29,7 @@ graph, graph statistics, intermediate files or a sparse Matrix Market file
 1. Select **Cohort comparison**, then choose an input source. For a first run, select **Examples > Load example**.
 2. For your own data, select one or more reference files under **User files**. Add any required configuration under **Advanced settings**.
 3. Choose the **Metric** under **Customize analysis**. Under **Output options**, choose the matrix format, graph export, and projection.
-4. Select **Run analysis**, then open the completed run to explore **Heatmap**, **MDS**, **Network**, or **Output files**.
+4. Select **Run analysis**. Open **Summary** for the reference statistics, then explore **Heatmap**, **MDS**, **Network**, or **Output files**.
 
 If MDS is already available, choose **Add UMAP plot**. Both plots use the
 same dense matrix without repeating the pairwise comparisons. Use **Expand** to view a plot at full size.
@@ -45,12 +45,17 @@ pheno-ranker -r individuals.json
 This creates `matrix.txt` using Hamming distance. To compare several cohorts,
 pass their files after `-r`. Use `--similarity-metric-cohort jaccard` for Jaccard
 similarity and `--cytoscape-json` for graph export.
+Use `--verbose` to see the feature matrix density and selected engine.
 See the [CLI Reference](/usage) for all options.
 
 </TabItem>
 </Tabs>
 
 ## Read the Results
+
+The **feature matrix** has one row per record and one column per retained
+variable. Its density helps Pheno-Ranker [select an engine](/cohort-benchmarks).
+The **comparison matrix** below has records on both axes.
 
 :::info[How does the Inspector find nearest neighbors?]
 Select a record in any cohort view. The **Inspector** reads its scores from the
@@ -184,14 +189,17 @@ pheno-ranker -r individuals.json --export
 pheno-ranker -r individuals.json --export my_fav_id # choose a prefix
 ```
 
-The intermediate files can be used for further processing (e.g., import to a database; see [FAQs](/faq)) or to make **informed decisions**. For instance, the file `export.coverage_stats.json` has stats on the coverage of each term (1D-key) in the cohort. It is possible to go more granular with a tool like `jq` that parses `JSON`. For instance:
+In `export.coverage_stats.json`, `coverage_terms` counts records with each
+top-level term. The [`feature_matrix` summary](/cohort-benchmarks#reading-the-summary)
+describes the variables retained for comparison. To count the flattened keys
+for each individual before variable sampling, use:
 
 
 ```bash
 jq -r 'to_entries | map(.key + ": " + (.value | length | tostring))[]' < export.ref_hash.json
 ```
 
-This command will print how many variables per individual were actually used to perform the comparison. You can post-process the output to check for unbalanced data.
+If you use `--max-number-vars`, some of those keys may not appear in the final vectors.
 
 </details>
 

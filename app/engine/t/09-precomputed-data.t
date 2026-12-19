@@ -10,6 +10,7 @@ use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use JSON::XS qw(decode_json);
 use Pheno::Ranker::Compare::Compact qw(load_reference);
 use Pheno::Ranker::Compare::Packed qw(prepare_cohort);
+use Pheno::Ranker::Compare::Prepare qw(feature_matrix_stats);
 use Pheno::Ranker::Desktop::ReferenceCache;
 use Pheno::Ranker::Desktop::Service qw(execute_files example_files);
 
@@ -34,6 +35,12 @@ for my $dataset (qw(omim orpha)) {
     my $weights = JSON::XS::encode_json([values %{$data{glob_hash}}]);
     unlike $weights, qr/"/, "$dataset cohort export preserves numeric weights";
     is scalar(keys %{$data{ref_hash}}), $manifest->{coverage}{cohort_size}, "$dataset reference count matches";
+    is_deeply $manifest->{coverage}, $data{coverage_stats}, "$dataset manifest matches coverage export";
+    my $stats = feature_matrix_stats($data{glob_hash}, $data{ref_hash});
+    for my $field (keys %$stats) {
+        cmp_ok abs($data{coverage_stats}{feature_matrix}{$field} - $stats->{$field}), '<', 1e-10,
+            "$dataset $field matches retained variables";
+    }
     my $compact = $data{'ref_binary_hash.compact'};
     is $compact->{bit_length}, $manifest->{globalFeatureCount}, "$dataset compact vector width";
     is_deeply [sort keys %{$compact->{vectors}}], [sort keys %{$data{ref_hash}}], "$dataset vector IDs match";
@@ -44,10 +51,14 @@ for my $dataset (qw(omim orpha)) {
     my ($rows) = load_reference($compact, $data{glob_hash}, $data{ref_hash});
     my $cache = prepare_cohort($rows, 'hamming', "$dir/$dataset.ref_binary_hash.compact.json.gz");
     ok $cache->{cached_pairs}, "$dataset uses cached intersections";
-    my $plain = prepare_cohort($rows, 'hamming');
+    my $plain = prepare_cohort($rows, 'hamming', undef, 'packed');
+    my $auto = prepare_cohort($rows, 'hamming');
+    is $auto->{engine}, 'inverted', "$dataset auto indexes sparse vectors without pair cache";
     my $last = $#{$cache->{ids}};
     for my $pair ([0,1], [1,$last], [$last,0], [$last-1,$last], [123,456]) {
         is $cache->{score}->(@$pair), $plain->{score}->(@$pair), "$dataset pair @$pair matches packed scoring";
+        is $auto->{row}->($pair->[0],0)->[$pair->[1]], $cache->{score}->(@$pair),
+            "$dataset uncached automatic scoring matches stored counts";
     }
     my $json;
     gunzip "$dir/$dataset.hamming.mds.json.gz" => \$json or die $GunzipError;
@@ -58,7 +69,7 @@ for my $dataset (qw(omim orpha)) {
         my $out = path(tempdir(CLEANUP => 1));
         my $source = example_files($dataset, 'cohort')->{reference};
         my %options = ('include-terms'=>['phenotypicFeatures'], 'similarity-metric-cohort'=>'hamming',
-            'matrix-format'=>'dense', export=>JSON::XS::true, 'cytoscape-json'=>JSON::XS::true, projection=>'mds');
+            'matrix-format'=>'dense', 'cohort-engine'=>'auto', export=>JSON::XS::true, 'cytoscape-json'=>JSON::XS::true, projection=>'mds');
         no warnings 'redefine';
         local *Pheno::Ranker::Desktop::Service::_run_command = sub { die 'unexpected computation' };
         my $result = execute_files('cohort', {options=>\%options},
@@ -66,6 +77,9 @@ for my $dataset (qw(omim orpha)) {
         my $run = decode_json($out->child('run.json')->slurp_raw);
         is_deeply $run->{commands}, [], "$dataset default job requires no CLI or Python process";
         is $run->{precomputedMatrix}, uc($dataset), "$dataset loaded finished matrix";
+        is_deeply $result->{meta}{summary}, {precomputed=>'matrix',feature_matrix=>$data{coverage_stats}{feature_matrix}},
+            "$dataset shows statistics without invoking an engine";
+        is_deeply $run->{summary}, $result->{meta}{summary}, "$dataset same summary on disk";
         is $run->{precomputedMds}, uc($dataset), "$dataset loaded finished MDS";
         is $out->child('mds.json')->slurp_raw, $json, "$dataset published MDS is unchanged";
         ok !-e $out->child('graph.json') && @{$result->{notes}}, "$dataset honors graph limit";

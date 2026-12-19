@@ -27,14 +27,15 @@ sub cohort_comparison {
     say "Performing COHORT comparison"
       if ( $self->{debug} || $self->{verbose} );
 
-    $cohort //= prepare_cohort( $ref_binary_hash, $similarity_metric );
+    $cohort //= prepare_cohort( $ref_binary_hash, $similarity_metric, undef, $self->{cohort_engine} );
     my ( $ids, $metric, $similarity_diagonal ) = @{$cohort}{qw(ids score diagonal)};
+    my $score_row = $cohort->{row};
     my $num_items = scalar @$ids;
 
-    # Define $switch for going from RAM to all calculations
-    # The compact intersection table already holds both halves by symmetry.
-    my $switch = $cohort->{cached_pairs} || $num_items > $max_items;
+    # Only the packed pair scorer needs a cache for the lower triangle.
+    my $switch = defined($score_row) || $cohort->{cached_pairs} || $num_items > $max_items;
 
+    say "Cohort engine: $cohort->{engine}" if $self->{verbose};
     say "RAM efficient mode is: "
       . ( $switch ? "on" : "off" )
       . " (max_matrix_records_in_ram: $max_items)"
@@ -47,6 +48,7 @@ sub cohort_comparison {
                 out_file            => $out_file,
                 ids                 => $ids,
                 metric              => $metric,
+                score_row           => $score_row,
                 similarity_diagonal => $similarity_diagonal,
                 verbose             => $self->{verbose},
             }
@@ -80,6 +82,10 @@ sub cohort_comparison {
     for my $i ( 0 .. $#$ids ) {
         say "Calculating <" . $ids->[$i] . "> against the cohort..."
           if $self->{verbose};
+        if ($score_row) {
+            $write_row->($ids->[$i], @{ $score_row->($i, 0) });
+            next;
+        }
         my @row = ( $ids->[$i] );
         for my $j ( 0 .. $#$ids ) {
             if ( $i == $j ) {
@@ -116,6 +122,7 @@ sub _write_matrix_market {
     my $out_file            = $arg->{out_file};
     my $ids                 = $arg->{ids};
     my $metric              = $arg->{metric};
+    my $score_row           = $arg->{score_row};
     my $similarity_diagonal = $arg->{similarity_diagonal};
     my $verbose             = $arg->{verbose};
     my $num_items           = scalar @$ids;
@@ -147,9 +154,11 @@ sub _write_matrix_market {
           if $verbose;
 
         # Matrix Market symmetric coordinate format stores one triangle only.
+        my $scores = $score_row && $score_row->($i, $i);
         for my $j ( $i .. $#$ids ) {
-            my $similarity =
-              $i == $j ? $similarity_diagonal : $metric->( $i, $j );
+            my $similarity = $i == $j ? $similarity_diagonal
+              : $scores ? $scores->[$j]
+              : $metric->( $i, $j );
             next if $similarity == 0;
 
             printf {$fh} "%d %d %s\n", $i + 1, $j + 1, $similarity;

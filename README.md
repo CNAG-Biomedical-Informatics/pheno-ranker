@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="Changes"><img src="https://img.shields.io/badge/version-1.09-blue" alt="Version 1.09"></a>
+  <a href="Changes"><img src="https://img.shields.io/badge/version-1.10-blue" alt="Version 1.10"></a>
   <a href="https://github.com/cnag-biomedical-informatics/pheno-ranker/actions/workflows/build-and-test.yml"><img src="https://github.com/cnag-biomedical-informatics/pheno-ranker/actions/workflows/build-and-test.yml/badge.svg" alt="Linux and macOS tests"></a>
   <a href="https://github.com/cnag-biomedical-informatics/pheno-ranker/actions/workflows/build-and-test-windows.yml"><img src="https://github.com/cnag-biomedical-informatics/pheno-ranker/actions/workflows/build-and-test-windows.yml/badge.svg" alt="Windows tests"></a>
   <a href="https://coveralls.io/github/CNAG-Biomedical-Informatics/pheno-ranker?branch=main"><img src="https://coveralls.io/repos/github/CNAG-Biomedical-Informatics/pheno-ranker/badge.svg?branch=main" alt="Coverage Status"></a>

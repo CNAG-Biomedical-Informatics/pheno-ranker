@@ -113,6 +113,7 @@ about exports, filtering, and similarity metrics.
 
 These measurements used a 19-column CSV on the machine described below.
 Runtime and memory use vary with the number of features and the selected outputs.
+See [Cohort benchmarks](/cohort-benchmarks) for comparisons on sparse and dense inputs.
 
 | Rows  |Cohort |      | Patient|      |
 | ---   |------ |----- | ----   | ---  |
@@ -128,11 +129,14 @@ Runtime and memory use vary with the number of features and the selected outputs
 1 x Intel(R) Xeon(R) W-1350P @ 4.00GHz - 32GB RAM - SSD
 
 :::note[* About RAM usage in cohort mode]
-For a dense matrix, Pheno-Ranker computes each pair once and reuses the result
+For a dense matrix without cached pair counts, the `packed` engine computes each pair once and reuses the result
 for the other half of the matrix. **Above 5,000 records** it recomputes the
 second half instead, reducing memory use. Raising `--max-matrix-records-in-ram`
 can save time at the cost of more RAM. It does not change the scores or speed
 up MDS. The benefit varies by dataset and hardware.
+
+The [inverted index](/usage#choosing-a-cohort-engine) scores one row
+at a time instead. It is most useful when each record has few active features.
 
 If your downstream tools support Matrix Market, `--matrix-format mtx` writes
 only nonzero entries from one triangle. It does not use the dense matrix cache.

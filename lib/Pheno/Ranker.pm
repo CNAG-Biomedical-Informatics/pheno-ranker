@@ -15,6 +15,7 @@ use Pheno::Ranker::Compare;
 use Pheno::Ranker::Compare::Encoding qw(build_variable_index encode_records);
 use Pheno::Ranker::Compare::Compact qw(compact_reference load_reference);
 use Pheno::Ranker::Compare::Packed qw(prepare_cohort);
+use Pheno::Ranker::Compare::Prepare qw(feature_matrix_stats);
 use Pheno::Ranker::Metrics;
 use Pheno::Ranker::Graph;
 use Pheno::Ranker::Config;
@@ -28,7 +29,7 @@ our @EXPORT_OK = qw($VERSION write_json);
 $SIG{__WARN__} = sub { warn BOLD YELLOW "Warn: ", @_, RESET };
 $SIG{__DIE__}  = sub { die BOLD RED "Error: ", @_, RESET };
 
-our $VERSION   = '1.09';
+our $VERSION   = '1.10';
 our $share_dir = $ENV{PHENO_RANKER_SHARE_DIR} // dist_dir('Pheno-Ranker');
 
 # Set development mode
@@ -74,6 +75,13 @@ has similarity_metric_cohort => (
     is  => 'ro',
     isa => Enum [qw(hamming jaccard)]
 );
+
+has cohort_engine => (
+    is  => 'ro',
+    isa => Enum [qw(auto packed inverted)]
+);
+
+has run_summary => ( is => 'ro', init_arg => undef, writer => '_set_run_summary' );
 
 has matrix_format => (
     is  => 'ro',
@@ -154,6 +162,8 @@ sub BUILD {
     # BUILDARGS is a class method that is responsible for processing the arguments passed to the constructor (new) and returning a hash reference of attributes that will be used to initialize the object.
 
     my $self = shift;
+    die "--cohort-engine only works in cohort mode\n"
+      if defined $self->{cohort_engine} && $self->{target_file};
     $self->config->apply_to($self) unless exists $self->{primary_key};
     $self->options->apply_to($self);
 
@@ -187,6 +197,7 @@ sub BUILD {
 # ============================================================
 sub run {
     my $self = shift;
+    $self->_set_run_summary({});
 
     # Labels belong to this run, including when reusing the module in one process.
     local %Pheno::Ranker::Compare::nomenclature;
@@ -215,6 +226,13 @@ sub run {
           $self->_compute_cohort_metrics( $ref_data, $weight );
     }
 
+    if ( defined $self->_export_prefix || $self->{verbose} || defined $self->{log} ) {
+        my $stats = feature_matrix_stats( $glob_hash, $ref_hash );
+        $hash2serialize->{coverage_stats}{feature_matrix} = $stats;
+        $self->run_summary->{feature_matrix} = $stats;
+        _print_feature_matrix($stats) if $self->{verbose};
+    }
+
     # Capture reference labels before a patient can supply different labels
     # for the same keys. Compact exports never include the patient's data.
     my $ref_labels = defined $self->{export_compact} ? _export_labels($glob_hash) : undef;
@@ -232,6 +250,19 @@ sub run {
     $self->_maybe_export_hashes($hash2serialize, $ref_labels);
 
     return 1;
+}
+
+sub _print_feature_matrix {
+    my ($stats) = @_;
+    my $value = sub {
+        my ( $key, $format ) = @_;
+        return defined $stats->{$key} ? sprintf( $format, $stats->{$key} ) : 'n/a';
+    };
+    say "Reference records: $stats->{records}";
+    say "Global variables: $stats->{global_variables}";
+    say "Average variables per record: " . $value->('average_variables_per_record', '%.2f');
+    say "Feature matrix density: " . $value->('density_percent', '%.4f%%');
+    say "Average shared variables per pair: " . $value->('average_shared_variables_per_pair', '%.2f');
 }
 
 sub _validate_output_directories {
@@ -351,9 +382,12 @@ sub _write_cohort_outputs {
     my ( $self, $ref_binary_hash ) = @_;
     return 1 if $self->{target_file} && !$self->{cytoscape_json};
 
-    # Share packed vectors across both writers, never with the exported hashes.
+    # Share the prepared scorer across both writers, not the exported hashes.
     my $metric = $self->{similarity_metric_cohort};
-    my $cohort = prepare_cohort( $ref_binary_hash, $metric, $self->{ref_binary_hash_file} );
+    my $cohort = prepare_cohort( $ref_binary_hash, $metric, $self->{ref_binary_hash_file},
+        $self->{cohort_engine} );
+    $self->run_summary->{cohort_engine} = $cohort->{engine};
+    $self->run_summary->{precomputed} = 'intersections' if $cohort->{cached_pairs};
     cohort_comparison( $ref_binary_hash, $self->_context, $cohort )
       unless $self->{target_file};
     return 1 unless $self->{cytoscape_json};

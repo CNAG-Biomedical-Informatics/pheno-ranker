@@ -47,6 +47,9 @@ my $cli=abs_path('bin/pheno-ranker');
 my $grant=$jobs->register_file($ref);
 my $tar=$jobs->register_file($target);
 my ($cohort_spec)=grep {$_->{id} eq 'cohort'} @{catalog()->{data}};
+my ($engine_option)=grep {$_->{name} eq 'cohort-engine'} @{$cohort_spec->{options}};
+is $engine_option->{default}, 'auto', 'Desktop defaults to automatic engine selection';
+is_deeply $engine_option->{values}, [qw(auto packed inverted)], 'Desktop offers both overrides';
 my ($graph_option)=grep {$_->{name} eq 'cytoscape-json'} @{$cohort_spec->{options}};
 ok($graph_option->{default}, 'desktop cohort graph export is enabled by default');
 my ($export_option)=grep {$_->{name} eq 'export'} @{$cohort_spec->{options}};
@@ -67,7 +70,13 @@ for my $metric (qw(hamming jaccard)) {
     for my $format (qw(dense mtx)) {
         my $job=finish($jobs->submit({conversion=>'cohort',input=>{files=>{reference=>[$grant->{id}]}},
             options=>{'similarity-metric-cohort'=>$metric,'matrix-format'=>$format,
+                'cohort-engine'=>$format eq 'mtx' ? 'inverted' : 'auto',
                 'cytoscape-json'=>$format eq 'dense' ? $graph_option->{default} : JSON::XS::false},output=>{}}));
+        my $summary=$job->{result}{meta}{summary};
+        is $summary->{feature_matrix}{records}, 36, 'reference summary without extra exports';
+        is $summary->{cohort_engine}, $format eq 'mtx' ? 'inverted' : 'packed', 'resolved engine recorded';
+        ok !-e path($job->{directory},'pheno-ranker-log.json'), 'no redundant CLI log';
+        ok !-e path($job->{directory},'export.ref_binary_hash.json'), 'statistics do not force vector exports';
         is(-s path($job->{directory},'graph.json') ? 1 : 0, $format eq 'dense' ? 1 : 0,
             'desktop graph default produces output and explicit opt-out is honored');
         my $file=$format eq 'mtx' ? 'matrix.mtx' : 'matrix.txt';
@@ -86,6 +95,8 @@ my $patient=finish($jobs->submit({conversion=>'patient',input=>{files=>{referenc
 ok(-s path($patient->{directory},'export.ref_binary_hash.json'), 'analysis retains reference profiles');
 ok(-s path($patient->{directory},'export.glob_hash.json'), 'analysis retains their matching global hash');
 ok(-s path($patient->{directory},'rank.txt'),'patient ranking is produced');
+is $patient->{result}{meta}{summary}{feature_matrix}{records}, 36, 'target not counted in feature matrix';
+ok !exists $patient->{result}{meta}{summary}{cohort_engine}, 'patient ranking does not use a cohort engine';
 ok(grep($_->{filename}=~/align/,@{$patient->{result}{artifacts}}),'alignment is retained');
 my $precomputed_prefix="$tmp/precomputed";
 my $precomputed_matrix="$tmp/precomputed-source.txt";

@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import type { Job, Operation, OutputFile } from '../types'
+import type { Job, Operation, OutputFile, RunSummary } from '../types'
+import {featureMatrixRows, scoringMethod} from '../featureMatrix'
 import {compatibleOperations} from '../handoffs'
 import * as api from '../api'
 import {compareCells, filterResultRows, parseMatrixTable, parseTable} from '../results'
@@ -18,11 +19,25 @@ import { Download, ArrowRight, FolderOpen } from 'lucide-react'
 
 import {useLimits} from '../limits'
 
+function FeatureMatrix({summary}: {summary: RunSummary}) {
+  const method = scoringMethod(summary)
+  return <section className="feature-matrix">
+    <header><h2>Reference cohort</h2>{method && <span>{method}</span>}</header>
+    <table aria-label="Reference cohort statistics"><tbody>
+      {featureMatrixRows(summary).map(([label, value]) => <tr key={label}>
+        <th scope="row">{label}</th><td>{value}</td>
+      </tr>)}
+    </tbody></table>
+    <p>Density is the percentage of present variables across all reference records. Each variable counts once, regardless of weight.</p>
+  </section>
+}
+
 export default function Results({job, sourceJob, operations = [], onReuse, onSave, onOpenFolder, onCreated}: {job: Job; onCreated?: (job: Job) => void; sourceJob?: Job; operations?: Operation[]; onReuse: (artifact: OutputFile) => Promise<void>; onSave: (artifact: OutputFile) => Promise<void>; onOpenFolder?: () => Promise<void>}) {
   const limits = useLimits()
   const exploration = useExploration()
   const previewLimit = limits.previewMiB * 1024 * 1024
   const artifacts = job.result?.artifacts || []
+  const summary = job.result?.meta?.summary
   const largeMatrix = job.conversion === 'cohort' ? artifacts.find(item => /^matrix\.(txt|mtx)$/.test(item.filename) && item.bytes > previewLimit) : undefined
   const [selection, setSelection] = useState('')
   const [fullRanking, setFullRanking] = useState(false)
@@ -83,14 +98,19 @@ export default function Results({job, sourceJob, operations = [], onReuse, onSav
   const targetColumn = table?.headers.indexOf('TARGET(ID)') ?? -1
   function chooseFile(id: string) {setSelection(id); setView('table')}
   if (pair) return <PairComparison key={`${pair.reference}:${pair.target}`} job={job} {...pair} onClose={() => setPair(undefined)}/>
-  return <>{job.conversion === 'cohort' && <nav className="cohort-views" aria-label="Cohort result views">{[...(largeMatrix ? [['summary', 'Summary']] : []), ['files', 'Output files'], ...['mds', 'umap'].filter(name => artifacts.some(item => item.filename === visualFiles[name])).map(name => [name, name.toUpperCase()]), ['network', 'Network'], ['heatmap', 'Heatmap']].map(([id, title]) => <button key={id} aria-pressed={cohortView === id} onClick={() => setCohortView(id)}>{title}</button>)}</nav>}
-    {cohortView === 'summary' && largeMatrix ? <ResultNotice title="Analysis complete" label="Completed analysis summary">
+  return <>{job.conversion === 'cohort' && <nav className="cohort-views" aria-label="Cohort result views">{[...(largeMatrix || summary?.feature_matrix ? [['summary', 'Summary']] : []), ['files', 'Output files'], ...['mds', 'umap'].filter(name => artifacts.some(item => item.filename === visualFiles[name])).map(name => [name, name.toUpperCase()]), ['network', 'Network'], ['heatmap', 'Heatmap']].map(([id, title]) => <button key={id} aria-pressed={cohortView === id} onClick={() => setCohortView(id)}>{title}</button>)}</nav>}
+    {job.conversion === 'patient' && summary?.feature_matrix && <details className="reference-summary">
+      <summary>Reference cohort statistics</summary><FeatureMatrix summary={summary}/>
+    </details>}
+    {visual && cohortView === 'summary' ? <>
+      {summary?.feature_matrix && <FeatureMatrix summary={summary}/>}
+      {largeMatrix && <ResultNotice title="Analysis complete" label="Completed analysis summary">
       <p>Your full matrix is saved. It exceeds the preview limit, but you can save a copy or browse the other outputs.</p>
       <p className="result-notice-meta">{largeMatrix.filename} · {(largeMatrix.bytes / 1024 / 1024).toFixed(1)} MiB · {artifacts.length} output files</p>
       <div className="result-actions"><button onClick={() => void onSave(largeMatrix)}><Download/>Save matrix as...</button>
         {onOpenFolder && <button onClick={() => void onOpenFolder()}><FolderOpen/>Open output folder</button>}
         <button onClick={() => setCohortView('files')}>Browse output files</button></div>
-    </ResultNotice> : visual && !artifact ? <ResultNotice title={cohortView === 'network' ? 'No graph exported' : 'No dense matrix available'}><p>{cohortView === 'network' ? job.safety?.skipGraph ? 'Optional graph export was omitted using the calculation limits recorded for this run. Adjust the graph export limit in Settings for new runs. Matrix results remain complete.' : 'Enable Export graph in cohort run settings, then run the analysis again. Use minimum or maximum edge weights to limit large graphs.' : 'The heatmap requires dense matrix format. Matrix Market output remains available under Output files.'}</p></ResultNotice> : <div className="output-workspace">
+    </ResultNotice>}</> : visual && !artifact ? <ResultNotice title={cohortView === 'network' ? 'No graph exported' : 'No dense matrix available'}><p>{cohortView === 'network' ? job.safety?.skipGraph ? 'Optional graph export was omitted using the calculation limits recorded for this run. Adjust the graph export limit in Settings for new runs. Matrix results remain complete.' : 'Enable Export graph in cohort run settings, then run the analysis again. Use minimum or maximum edge weights to limit large graphs.' : 'The heatmap requires dense matrix format. Matrix Market output remains available under Output files.'}</p></ResultNotice> : <div className="output-workspace">
     {!visual && <OutputFiles artifacts={artifacts} selected={artifact?.id} onSelect={chooseFile}/>}
     {!visual && !artifact && <p className="muted">{artifacts.length ? 'Open Advanced files to inspect supporting outputs.' : 'No output files are available.'}</p>}
     <div className="output-preview">{artifact && <>

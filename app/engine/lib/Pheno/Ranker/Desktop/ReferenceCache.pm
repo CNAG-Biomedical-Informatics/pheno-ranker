@@ -30,7 +30,7 @@ sub plan {
 
     # Only known comparison/output settings can bypass reference preparation.
     my %compatible = map {$_ => 1} qw(include-terms sort-by max-out align export
-        similarity-metric-cohort matrix-format max-matrix-records-in-ram
+        similarity-metric-cohort cohort-engine matrix-format max-matrix-records-in-ram
         cytoscape-json graph-stats allow-large-graph graph-min-weight graph-max-weight
         projection mds n-neighbors min-dist seed);
     for my $key (sort keys %$options) {
@@ -92,6 +92,7 @@ sub _unpack {
 sub restore_cohort {
     my ($plan, $options, $directory) = @_;
     return unless ($plan->{mode} || '') eq 'cached'
+        && ($options->{'cohort-engine'} // 'auto') eq 'auto'
         && ($options->{'similarity-metric-cohort'} // 'hamming') eq 'hamming'
         && ($options->{'matrix-format'} // 'dense') eq 'dense'
         && !$options->{'cytoscape-json'} && !$options->{'graph-stats'};

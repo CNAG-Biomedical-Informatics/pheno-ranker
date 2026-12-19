@@ -213,6 +213,34 @@ it('uses the same cohort palette for MDS traces and network nodes', async () => 
   expect(nodes.map(node => node.data.cohortColor)).toEqual(traces.map(trace => trace.marker.color))
 })
 
+it('shows feature statistics and the resolved engine without fetching vectors or a matrix', () => {
+  const feature_matrix = {records: 6471, global_variables: 8647, average_variables_per_record: 21.39,
+    density_percent: 0.24738, average_shared_variables_per_pair: 1.1959}
+  const summary = {feature_matrix, cohort_engine: 'inverted' as const}
+  const current = {...job, result: {artifacts: [], warnings: [], meta: {summary}}}
+  const props = {onReuse: vi.fn(), onSave: vi.fn()}
+  const {rerender} = render(<Results job={current} {...props}/>)
+  fireEvent.click(screen.getByRole('button', {name: 'Summary'}))
+  const table = screen.getByRole('table', {name: 'Reference cohort statistics'})
+  expect(within(table).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['6,471','8,647','21.4','0.25%','1.20'])
+  expect(screen.getByText('Inverted index')).toBeInTheDocument()
+  rerender(<Results job={{...current, result: {...current.result, meta: {summary: {feature_matrix, precomputed: 'matrix'}}}}} {...props}/>)
+  expect(screen.getByText('Precomputed matrix')).toBeInTheDocument()
+  expect(api.download).not.toHaveBeenCalled()
+})
+
+it('keeps reference statistics folded in patient mode and distinguishes missing from zero', () => {
+  const feature_matrix = {records: 1, global_variables: 1, average_variables_per_record: 0,
+    density_percent: 0, average_shared_variables_per_pair: null}
+  render(<Results job={{...job, conversion: 'patient', result: {artifacts: [], warnings: [], meta: {summary: {feature_matrix}}}}}
+    onReuse={vi.fn()} onSave={vi.fn()}/>)
+  const toggle = screen.getByText('Reference cohort statistics')
+  expect(toggle.parentElement).not.toHaveAttribute('open')
+  fireEvent.click(toggle)
+  expect(screen.getByText('N/A')).toBeVisible()
+  expect(screen.getByText('0.00%')).toBeVisible()
+})
+
 it('opens oversized matrices on a completion summary without downloading them', async () => {
   const matrix = {id: 'matrix', filename: 'matrix.txt', kind: 'txt', bytes: 300 * 1024 * 1024, mediaType: 'text/plain'}
   const onSave = vi.fn().mockResolvedValue(undefined)

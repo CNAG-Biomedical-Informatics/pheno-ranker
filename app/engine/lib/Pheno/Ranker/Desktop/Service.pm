@@ -78,6 +78,8 @@ sub catalog {
             option('sort-by','Rank by','select',values=>[qw(jaccard hamming)]),option('align','Generate alignment','boolean',default=>JSON::XS::true)]},
         {id=>'cohort',label=>'Cohort comparison',description=>'Compare all records within or across cohorts.',files=>\@input,options=>[
             @common,option('similarity-metric-cohort','Metric','select',values=>[qw(hamming jaccard)],default=>'hamming'),
+            option('cohort-engine','Cohort engine','select',values=>[qw(auto packed inverted)],default=>'auto',
+                description=>'Auto reuses cached results or selects an engine based on the cohort. Scores are identical.'),
             option('matrix-format','Matrix format','select',values=>[qw(dense mtx)],default=>'dense'),
             option('max-matrix-records-in-ram','Matrix records held in RAM','integer',minimum=>0),
             option('cytoscape-json','Export graph','boolean',default=>JSON::XS::true),option('graph-stats','Graph statistics','boolean'),
@@ -241,7 +243,7 @@ sub execute_files {
     my $dir=$delivery->{directory};
     my $cwd=getcwd();
     my @commands;
-    my ($cached_matrix, $cached_mds);
+    my ($cached_matrix, $cached_mds, $summary);
     my $safety=assess($operation,$files,$options,undef,$limits);
     my @warnings=@{$safety->{warnings}};
     my $progress=$delivery->{progress} || sub {};
@@ -291,10 +293,19 @@ sub execute_files {
             }
             if ($cached_matrix) {
                 $progress->("Loaded precomputed $reference_plan->{dataset} Hamming matrix");
+                my $manifest = $JSON->decode(path($reference_plan->{prefix})->sibling('manifest.json')->slurp_raw);
+                $summary = {feature_matrix=>$manifest->{coverage}{feature_matrix}, precomputed=>'matrix'};
             } else {
                 $progress->('Comparing records'.($command_options{'cytoscape-json'} ? ' and exporting graph' : ''));
-                push @commands,[$^X,catfile(root(),'bin','pheno-ranker'),@cli];
+                # Read only the CLI's aggregate summary, even with full exports
+                # disabled. The job already has its own run.json for provenance.
+                my $log = path('pheno-ranker-log.json');
+                push @commands,[$^X,catfile(root(),'bin','pheno-ranker'),@cli,'--log',"$log"];
                 _run_command($dir,@{$commands[-1]});
+                if (-f $log) {
+                    $summary = $JSON->decode($log->slurp_raw)->{summary};
+                    $log->remove;
+                }
             }
             my $method = $options->{projection} // (exists($options->{mds}) ? ($options->{mds} ? 'mds' : 'none') : 'mds');
             if ($operation eq 'cohort' && $method ne 'none') {
@@ -351,7 +362,8 @@ sub execute_files {
     };
     my $error=$@; chdir $cwd or die "Cannot restore workspace: $!"; die $error unless $ok;
     $progress->('Publishing outputs');
-    path(catfile($dir,'run.json'))->spew_raw($JSON->encode({operation=>$operation,commands=>\@commands,options=>$options,limits=>$limits,warnings=>\@warnings,notes=>$safety->{notes},
+    my $meta = {operation=>$operation, ($summary ? (summary=>$summary) : ())};
+    path(catfile($dir,'run.json'))->spew_raw($JSON->encode({%$meta,commands=>\@commands,options=>$options,limits=>$limits,warnings=>\@warnings,notes=>$safety->{notes},
         ($cached_matrix ? (precomputedMatrix => $reference_plan->{dataset}) : ()),
         ($cached_mds ? (precomputedMds => $reference_plan->{dataset}) : ()),engineVersion=>$Pheno::Ranker::Version::VERSION}));
     my @artifacts;
@@ -364,6 +376,6 @@ sub execute_files {
     }},$dir);
     @artifacts=sort {$a->{filename} cmp $b->{filename}} @artifacts;
     $artifacts[$_]{id}='artifact-'.$_ for 0 .. $#artifacts;
-    return {artifacts=>\@artifacts,warnings=>\@warnings,notes=>$safety->{notes},meta=>{operation=>$operation}};
+    return {artifacts=>\@artifacts,warnings=>\@warnings,notes=>$safety->{notes},meta=>$meta};
 }
 1;

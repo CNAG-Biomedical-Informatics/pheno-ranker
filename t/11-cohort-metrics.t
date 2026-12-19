@@ -48,10 +48,13 @@ for my $metric (qw(hamming jaccard)) {
                     $i == $_ ? $diagonal : $score->( $bits[$i], $bits[$_] )
                 } 0 .. $#ids;
             }
-            for my $limit ( 0, 100 ) {
-                cohort_comparison( $rows, { %options, max_matrix_records_in_ram => $limit } );
-                is_deeply [ $matrix->lines( { chomp => 1 } ) ], \@expected,
-                  "$width bits, RAM limit $limit: matches original string metrics";
+            for my $engine (qw(auto packed inverted)) {
+                for my $limit ( 0, 100 ) {
+                    cohort_comparison( $rows, { %options, cohort_engine => $engine,
+                        max_matrix_records_in_ram => $limit } );
+                    is_deeply [ $matrix->lines( { chomp => 1 } ) ], \@expected,
+                      "$engine: $width bits, RAM limit $limit matches original string metrics";
+                }
             }
         }
 

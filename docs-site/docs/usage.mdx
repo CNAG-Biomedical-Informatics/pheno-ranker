@@ -29,6 +29,26 @@ Switch the cohort similarity metric:
 pheno-ranker -r individuals.json --similarity-metric-cohort jaccard
 ```
 
+#### Choosing a cohort engine
+
+From **v1.10**, `--cohort-engine auto` (the default) chooses between packed
+vectors and an inverted index. Both produce the same scores, graphs and exports.
+Use `--verbose` to see the choice and the reference statistics, or `--log` to
+record them in the JSON log under `summary`.
+
+```bash
+pheno-ranker -r individuals.json --verbose --export cohort
+```
+
+The `feature_matrix` object in `cohort.coverage_stats.json` describes the
+reference records before weighting, not the pairwise scores. See
+[Cohort benchmarks](/cohort-benchmarks) for the definitions and timings.
+
+To override the choice, use `--cohort-engine packed` or `--cohort-engine inverted`.
+Both accept the same `--prp` files. Only `inverted` bypasses verified pair counts
+when available. It scores one row at a time, independent of
+`--max-matrix-records-in-ram`. Omit `--cohort-engine` in patient mode.
+
 ### Patient Mode
 
 Rank reference records against a target patient or object:
@@ -171,7 +191,8 @@ pheno-ranker -r individuals.json --cytoscape-json graph.json --graph-stats graph
 | <code>{"--exclude-terms <terms>"}</code> | Exclude selected BFF/PXF terms or configured JSON fields. |
 | <code>{"--weights <file>"}</code> | YAML file with weights. |
 | <code>{"--matrix-format <dense\u007cmtx>"}</code> | Matrix output format in cohort mode. |
-| <code>{"--max-matrix-records-in-ram <number>"}</code> | Record threshold before switching to RAM-efficient cohort mode. |
+| <code>{"--cohort-engine <auto\u007cpacked\u007cinverted>"}</code> | Cohort scoring strategy. Defaults to `auto`. |
+| <code>{"--max-matrix-records-in-ram <number>"}</code> | Record threshold for caching symmetric scores in a dense matrix with `packed`. |
 | <code>{"--similarity-metric-cohort <hamming\u007cjaccard>"}</code> | Similarity metric for cohort mode. |
 | <code>{"--sort-by <hamming\u007cjaccard>"}</code> | Sorting metric for patient mode. |
 | `--cytoscape-json [file]` | Write a Cytoscape-compatible graph. |

@@ -82,6 +82,16 @@ subtest 'precomputed shared counts are bound to ordered profiles' => sub {
         ok !prepare_cohort($rows, 'hamming', $compact)->{cached_pairs}, 'invalid cache ignored';
     }
     $save->('PRIC1' . $identity . sha256($pairs) . $pairs);
+    my $log;
+    {
+        local *STDOUT;
+        open STDOUT, '>', \$log or die $!;
+        run_case('inverted', @cached, '--cohort-engine', 'inverted', '--verbose');
+    }
+    like $log, qr/Cohort engine: inverted/, 'explicit engine takes precedence over cached counts';
+    like $log, qr/Feature matrix density: 50\.0000%/, 'verbose reports density before byte padding';
+    unlike $log, qr/Using precomputed pair intersections/, 'pair cache is not used';
+    same_file('fresh.txt', 'inverted.txt', 'index built from compact profiles matches fresh matrix');
     for my $metric (qw(hamming jaccard)) {
         my $cached = prepare_cohort($rows, $metric, $compact);
         my $plain = prepare_cohort($rows, $metric);

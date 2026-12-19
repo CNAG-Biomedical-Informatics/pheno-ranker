@@ -248,6 +248,11 @@ if (data.name) add(results, 'p', data.name)
 for (const note of data.notes) add(results, 'p', note)
 if (data.ranking) ranking(data.ranking)
 else cohort(data.matrix)
+if (data.featureMatrix) {
+  add(results, 'h2', 'Reference cohort')
+  table(results, ['Feature matrix (before weighting)', 'Value'], data.featureMatrix)
+  if (data.scoringMethod) add(results, 'p', 'Comparison: ' + data.scoringMethod)
+}
 add(provenance, 'h2', 'Run provenance')
 add(provenance, 'p', 'Pheno-Ranker ' + data.version + ' · ' + data.date + ' · ' + data.run.slice(0, 8))
 if (data.inputs.length) table(provenance, ['Input role','Filename','SHA-256'], data.inputs.map(item => [item.role, item.filename, item.sha256]))

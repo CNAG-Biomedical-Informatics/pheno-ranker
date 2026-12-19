@@ -8,7 +8,7 @@ use List::Util qw(shuffle);
 use Pheno::Ranker::Compare::Remap qw(remap_hash);
 
 use Exporter 'import';
-our @EXPORT_OK = qw(create_glob_and_ref_hashes randomize_variables);
+our @EXPORT_OK = qw(create_glob_and_ref_hashes randomize_variables feature_matrix_stats);
 
 sub create_glob_and_ref_hashes {
     my ( $array, $weight, $self, $nomenclature ) = @_;
@@ -51,6 +51,35 @@ sub create_glob_and_ref_hashes {
         $count++;
     }
     return ( $glob_hash, $ref_hash_flattened );
+}
+
+sub feature_matrix_stats {
+    my ( $glob, $records ) = @_;
+    my $n = scalar keys %$records;
+    my $width = scalar keys %$glob;
+
+    # Each retained key represents one column before weighting. Sampling can
+    # remove a column from the vocabulary without removing it from the records.
+    # On its kth occurrence, this key is shared with k-1 earlier records.
+    # Summing those contributions counts all shared variables in one pass,
+    # without visiting every pair or counting the diagonal.
+    my %frequency;
+    my ( $active, $shared ) = ( 0, 0 );
+    for my $record ( values %$records ) {
+        for my $key ( keys %$record ) {
+            next unless exists $glob->{$key};
+            $shared += $frequency{$key}++;
+            ++$active;
+        }
+    }
+
+    return {
+        records                           => $n,
+        global_variables                  => $width,
+        average_variables_per_record      => $n ? $active / $n : undef,
+        density_percent                   => $n && $width ? 100 * $active / ( $n * $width ) : undef,
+        average_shared_variables_per_pair => $n > 1 ? 2 * $shared / ( $n * ( $n - 1 ) ) : undef,
+    };
 }
 
 sub randomize_variables {
