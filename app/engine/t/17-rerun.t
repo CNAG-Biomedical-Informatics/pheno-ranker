@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use lib qw(lib app/engine/lib);
+use File::Spec;
 use File::Temp qw(tempdir);
 use JSON::XS qw(encode_json);
 use Path::Tiny qw(path);
@@ -66,7 +67,8 @@ $weights->remove;
 my ($setup, $handles) = restore($id);
 is_deeply($setup->{options}, $options, 'restores analysis options');
 is($setup->{conversion}, 'cohort', 'cohort restored');
-is_deeply([map {$_->{displayPath}} @{$setup->{files}{reference}}], [map {"".$_->realpath} @refs],
+is_deeply([map {File::Spec->canonpath($_->{displayPath})} @{$setup->{files}{reference}}],
+    [map {File::Spec->canonpath("".$_->realpath)} @refs],
     'keeps the original order of references with identical filenames');
 is($setup->{files}{config}[0]{filename}, 'custom.yaml', 'uses original config name');
 is($setup->{files}{weights}[0]{sourceRun}, $id, 'saved settings identify their source');
