@@ -61,13 +61,31 @@ jobs:
 
       - name: Install macOS build-host libraries
         if: runner.os == 'macOS'
+        timeout-minutes: 10
         shell: bash
         run: |
           brew list --versions openssl@3 >/dev/null || brew install openssl@3
-          brew list --versions zbar >/dev/null || brew install zbar
           echo "OPENSSL_PREFIX=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-          echo "ZBAR_PREFIX=$(brew --prefix zbar)" >> "$GITHUB_ENV"
-          echo "DYLD_LIBRARY_PATH=$(brew --prefix zbar)/lib" >> "$GITHUB_ENV"
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            # Homebrew no longer bottles ZBar for Intel. pyzbar needs only
+            # the shared decoder, not ImageMagick or the camera and GUI tools.
+            cd "$RUNNER_TEMP"
+            zbar="$RUNNER_TEMP/zbar"
+            curl --fail --location --retry 3 -o zbar.tar.gz https://linuxtv.org/downloads/zbar/zbar-0.23.95.tar.gz
+            echo "7b0907a3114503e0a8fbd1c6bfdb61592e6ded79f68716d7ca673ddeb6a87e99  zbar.tar.gz" | shasum -a 256 -c -
+            tar -xzf zbar.tar.gz
+            python -m pip install --only-binary=:all: meson==1.9.2 ninja==1.13.0
+            meson setup zbar-build zbar-0.23.95 --prefix="$zbar" --buildtype=release \
+              -Dauto_features=disabled -Dlibrary_type=shared -Dvideo=false -Dgtk=no \
+              -Dqt=false -Dpython=no -Ddoc=false -Dbuild_tests=false
+            meson install -C zbar-build
+          else
+            brew list --versions zbar >/dev/null || brew install zbar
+            zbar=$(brew --prefix zbar)
+          fi
+          test -f "$zbar/lib/libzbar.dylib"
+          echo "ZBAR_PREFIX=$zbar" >> "$GITHUB_ENV"
+          echo "DYLD_LIBRARY_PATH=$zbar/lib" >> "$GITHUB_ENV"
 
       - name: Build relocatable Perl runtime
         if: runner.os != 'Windows'
