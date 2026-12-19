@@ -12,34 +12,64 @@
   "dataset": "omim",
   "engineVersion": "1.09",
   "files": {
+    "omim.cohort.ref_binary_hash.json.gz": {
+      "bytes": 1233982,
+      "sha256": "1f1925bf6f64f265f3200a28946a8e33e52fa969135af31ac6f934052abeae8b",
+      "uncompressedBytes": 114364073,
+      "uncompressedSha256": "d9749d458e50977368ed275486f58f9a89b7e3a69c95cb936efba33c134f5f21"
+    },
     "omim.coverage_stats.json.gz": {
       "bytes": 121,
       "sha256": "a00e0126ab6cc7eb8161485d96beef9a1a19e353c99e95eb5eb26e9c2f031f19",
+      "uncompressedBytes": 156,
       "uncompressedSha256": "69bcbbee0273004af9b16ee751f4443ab5fe741d41634788dc5bca666b41ce18"
     },
     "omim.glob_hash.json.gz": {
-      "bytes": 47777,
-      "sha256": "649f664d3d29bf8c47b1b56ca8e45df32e4385b25ae0fc81b50541847e033a24",
-      "uncompressedSha256": "cddbed00d3c40a001ab498c519dc061075cd1e9e5de82c72228a383e05069041"
+      "bytes": 47762,
+      "sha256": "7af29a6ad7b3c963bfad112c682053ee8984be150df16a46c8f0bed8a9d6c3fc",
+      "uncompressedBytes": 510176,
+      "uncompressedSha256": "4f5b2da3ef18edf8d968ccb9def8bbc9c4664cec0523dad4468f75e68104ee9f"
+    },
+    "omim.hamming.matrix.txt.gz": {
+      "bytes": 41264072,
+      "sha256": "fb043f0bd54467245777e5f00ef0fac5cf0f399febe2d284be360d2161baa328",
+      "uncompressedBytes": 125338375,
+      "uncompressedSha256": "e96f7e49018b693cd65d944da3a8a92ff87dfb063f89336d8b60733ff2bb234b"
+    },
+    "omim.hamming.mds.json.gz": {
+      "bytes": 153843,
+      "sha256": "015d6be2b9ce8d96d92bdce7ce1fec4bce4219a6b44147aa39a33fb3fbcf9c1a",
+      "uncompressedBytes": 474207,
+      "uncompressedSha256": "51331208d81b6870c831479fa60a1cfb3a7a001d5817a9dbc22ad3ee0fd0c177"
+    },
+    "omim.intersections.bin.gz": {
+      "bytes": 6335025,
+      "sha256": "6785012e364db5a1ee8146489c85e788b6cdd32a2157c6065ad6dfcb4399a5f2",
+      "uncompressedBytes": 20933754,
+      "uncompressedSha256": "9475c6f1e720aaa827d478bbda1aa1ec4f27878a304825fb13a45c53f384a389"
     },
     "omim.labels.json.gz": {
       "bytes": 140782,
       "sha256": "3f8fad27c4de828e9c3b7cac2b961a4927611ccd882455d5fcbef5dcd936760b",
+      "uncompressedBytes": 748025,
       "uncompressedSha256": "01ee281ec04bf5b37da38e4655b7a9b01e6eab95262b484c922aae87c9917701"
     },
-    "omim.ref_binary_hash.json.gz": {
-      "bytes": 1124156,
-      "sha256": "418c464824de1aea3349205593f78c697c273e5641fe87d34a04633959b046d5",
-      "uncompressedSha256": "d9749d458e50977368ed275486f58f9a89b7e3a69c95cb936efba33c134f5f21"
+    "omim.ref_binary_hash.compact.json.gz": {
+      "bytes": 409438,
+      "sha256": "8e4472ccb922eb999acc8742d2c1ec4874642b1d1fe887cd5857abc8662fa1f3",
+      "uncompressedBytes": 735682,
+      "uncompressedSha256": "fbcb11e60a207dd93f39511f8489cd16fa6b0badf80a5fd031996dba8d1eed99"
     },
     "omim.ref_hash.json.gz": {
       "bytes": 627924,
       "sha256": "5e9ac3ac605e0fe471d65974143165343a357174691ce09951cd569a186cad56",
+      "uncompressedBytes": 8750351,
       "uncompressedSha256": "01d34504626f9d32dc5732fae2a9704c5c9586fd52dd1d883982f1900bcf94a1"
     }
   },
-  "formatVersion": 1,
+  "formatVersion": 2,
   "globalFeatureCount": 8647,
+  "hammingMatrixSha256": "e96f7e49018b693cd65d944da3a8a92ff87dfb063f89336d8b60733ff2bb234b",
   "settings": {
     "include-terms": [
       "phenotypicFeatures"

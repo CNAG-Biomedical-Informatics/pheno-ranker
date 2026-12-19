@@ -13,6 +13,8 @@ use File::ShareDir::ProjectDistDir qw(dist_dir);
 use Pheno::Ranker::IO;
 use Pheno::Ranker::Compare;
 use Pheno::Ranker::Compare::Encoding qw(build_variable_index encode_records);
+use Pheno::Ranker::Compare::Compact qw(compact_reference load_reference);
+use Pheno::Ranker::Compare::Packed qw(prepare_cohort);
 use Pheno::Ranker::Metrics;
 use Pheno::Ranker::Graph;
 use Pheno::Ranker::Config;
@@ -127,8 +129,8 @@ has cli => (
 # Miscellaneous attributes
 has [
     qw/target_file weights_file out_file include_hpo_ascendants
-      retain_excluded_phenotypicFeatures align align_basename export export_basename
-      log verbose age cytoscape_json graph_stats/
+      retain_excluded_phenotypicFeatures align align_basename export export_basename export_compact
+      gzip_exports log verbose age cytoscape_json graph_stats/
 ] => ( is => 'ro' );
 
 has [qw/append_prefixes reference_files patients_of_interest/] => ( is => 'ro' );
@@ -154,6 +156,14 @@ sub BUILD {
     my $self = shift;
     $self->config->apply_to($self) unless exists $self->{primary_key};
     $self->options->apply_to($self);
+
+    if ( defined $self->{export_compact} ) {
+        die "Choose either --export or --export-compact\n" if defined $self->{export};
+        die "--export-compact requires an unweighted reference supplied with --reference\n"
+          if defined $self->{weights_file} || $self->_has_precomputed_data;
+        die "--export-compact cannot be combined with --patients-of-interest\n"
+          if @{$self->{patients_of_interest}};
+    }
 
     # Miscellaneous checks
     if ( @{ $self->{append_prefixes} } ) {
@@ -186,7 +196,7 @@ sub run {
     my ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize, $weight, $index );
 
     if ( $self->_has_precomputed_data ) {
-        ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize ) =
+        ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize, $index ) =
           $self->_load_precomputed_data;
     }
     else {
@@ -205,8 +215,10 @@ sub run {
           $self->_compute_cohort_metrics( $ref_data, $weight );
     }
 
-    $self->_maybe_run_cohort_comparison($ref_binary_hash);
-    $self->_maybe_write_graph($ref_binary_hash);
+    # Capture reference labels before a patient can supply different labels
+    # for the same keys. Compact exports never include the patient's data.
+    my $ref_labels = defined $self->{export_compact} ? _export_labels($glob_hash) : undef;
+    $self->_write_cohort_outputs($ref_binary_hash);
     $self->_maybe_process_patient(
         {
             weight          => $weight,
@@ -217,7 +229,7 @@ sub run {
         },
         \$hash2serialize
     );
-    $self->_maybe_export_hashes($hash2serialize);
+    $self->_maybe_export_hashes($hash2serialize, $ref_labels);
 
     return 1;
 }
@@ -229,11 +241,35 @@ sub _validate_output_directories {
     die "Directory <$align_dir> does not exist (used with --align)\n"
       unless -d $align_dir;
 
-    my $export_dir = defined $self->{export} ? dirname( $self->{export} ) : '.';
-    die "Directory <$export_dir> does not exist (used with --export)\n"
-      unless -d $export_dir;
+    my $prefix = $self->_export_prefix;
+    die "--gzip-exports requires --export or --export-compact\n"
+      if $self->{gzip_exports} && !defined $prefix;
+    if ( defined $prefix ) {
+        my $compact = defined $self->{export_compact};
+        my $option = $compact ? '--export-compact' : '--export';
+        die "$option requires an output prefix\n" unless length $prefix;
+        my $dir = dirname($prefix);
+        die "Directory <$dir> does not exist (used with $option)\n" unless -d $dir;
+        my $other = $prefix . ($compact ? '.ref_binary_hash.json' : '.ref_binary_hash.compact.json');
+        die "Use separate prefixes for standard and compact exports: <$other> already exists\n"
+          if -e $other || -e "$other.gz";
+        # --prp prefers plain files. Never allow an older sibling to shadow
+        # a new export, or combine a stale label file with new vectors.
+        my $opposite = $self->{gzip_exports} ? '.json' : '.json.gz';
+        for my $kind (qw(glob_hash ref_hash coverage_stats labels ref_binary_hash ref_binary_hash.compact)) {
+            die "Use separate prefixes for plain and gzipped exports: <$prefix.$kind$opposite> already exists\n"
+              if -e "$prefix.$kind$opposite";
+        }
+    }
 
     return 1;
+}
+
+sub _export_prefix {
+    my ($self) = @_;
+    return $self->{export_compact} if defined $self->{export_compact};
+    return undef unless defined $self->{export};
+    return $self->{export} || $self->{export_basename} || 'export';
 }
 
 sub _has_precomputed_data {
@@ -253,6 +289,10 @@ sub _load_precomputed_data {
     my $ref_hash        = read_json( $self->{ref_hash_file} );
     my $ref_binary_hash = read_json( $self->{ref_binary_hash_file} );
     my $coverage_stats  = read_json( $self->{coverage_stats_file} );
+    my $index;
+    if ( $self->{ref_binary_hash_file} =~ /\.ref_binary_hash\.compact\.json(?:\.gz)?\z/ ) {
+        ( $ref_binary_hash, $index ) = load_reference( $ref_binary_hash, $glob_hash, $ref_hash );
+    }
 
     if (defined $self->{labels_file}) {
         my $labels = read_json($self->{labels_file});
@@ -275,7 +315,8 @@ sub _load_precomputed_data {
         coverage_stats  => $coverage_stats,
     };
 
-    return ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize );
+    return ( $glob_hash, $ref_hash, $ref_binary_hash, $hash2serialize,
+        $self->{target_file} ? $index : undef );
 }
 
 sub _maybe_write_poi {
@@ -306,26 +347,37 @@ sub _maybe_load_hpo {
     return 1;
 }
 
-sub _maybe_run_cohort_comparison {
+sub _write_cohort_outputs {
     my ( $self, $ref_binary_hash ) = @_;
-    return 1 if $self->{target_file};
+    return 1 if $self->{target_file} && !$self->{cytoscape_json};
 
-    cohort_comparison( $ref_binary_hash, $self->_context );
-    return 1;
-}
+    # Share packed vectors across both writers, never with the exported hashes.
+    my $metric = $self->{similarity_metric_cohort};
+    my $cohort = prepare_cohort( $ref_binary_hash, $metric, $self->{ref_binary_hash_file} );
+    cohort_comparison( $ref_binary_hash, $self->_context, $cohort )
+      unless $self->{target_file};
+    return 1 unless $self->{cytoscape_json};
 
-sub _maybe_write_graph {
-    my ( $self, $ref_binary_hash ) = @_;
-
-    $self->_perform_graph_calculations(
-        $ref_binary_hash,
-        $self->{cytoscape_json},
-        $self->{graph_stats},
-        $self->{similarity_metric_cohort},
-        $self->{graph_min_weight},
-        $self->{graph_max_weight}
+    my $graph = binary_hash2graph(
+        {
+            cohort           => $cohort,
+            json             => $self->{cytoscape_json},
+            graph_stats      => $self->{graph_stats},
+            graph_min_weight => $self->{graph_min_weight},
+            graph_max_weight => $self->{graph_max_weight},
+            verbose          => $self->{verbose},
+        }
     );
-
+    if ( defined $self->{graph_stats} ) {
+        cytoscape2graph(
+            {
+                graph   => $graph,
+                output  => $self->{graph_stats},
+                metric  => $metric,
+                verbose => $self->{verbose},
+            }
+        );
+    }
     return 1;
 }
 
@@ -354,8 +406,25 @@ sub _maybe_process_patient {
     return 1;
 }
 
+sub _export_labels {
+    my ($glob_hash) = @_;
+    return {
+        map { $_ => (exists $Pheno::Ranker::Compare::nomenclature{$_}
+            ? $Pheno::Ranker::Compare::nomenclature{$_}
+            : Pheno::Ranker::Compare::Remap::guess_label($_)) }
+        keys %$glob_hash
+    };
+}
+
 sub _maybe_export_hashes {
-    my ( $self, $hash2serialize ) = @_;
+    my ( $self, $hash2serialize, $ref_labels ) = @_;
+    if ( defined $self->{export_compact} ) {
+        my %reference = map { $_ => $hash2serialize->{$_} } qw(glob_hash ref_hash coverage_stats);
+        $reference{labels} = $ref_labels;
+        $reference{'ref_binary_hash.compact'} =
+          compact_reference( $reference{glob_hash}, $hash2serialize->{ref_binary_hash} );
+        return serialize_hashes({ data => \%reference, export_basename => $self->{export_compact}, gzip => $self->{gzip_exports} });
+    }
     return 1 unless defined $self->{export};
 
     # Patient exports store weights as JSON strings. Preserve that format
@@ -365,20 +434,9 @@ sub _maybe_export_hashes {
     }
 
     # Use the same feature keys and fallback as alignment; never alter vector data.
-    $hash2serialize->{labels} = {
-        map { $_ => (exists $Pheno::Ranker::Compare::nomenclature{$_}
-            ? $Pheno::Ranker::Compare::nomenclature{$_}
-            : Pheno::Ranker::Compare::Remap::guess_label($_)) }
-        keys %{$hash2serialize->{glob_hash}}
-    };
+    $hash2serialize->{labels} = _export_labels($hash2serialize->{glob_hash});
 
-    serialize_hashes(
-        {
-            data            => $hash2serialize,
-            export_basename =>
-              $self->{export} ? $self->{export} : $self->{export_basename}
-        }
-    );
+    serialize_hashes({ data => $hash2serialize, export_basename => $self->_export_prefix, gzip => $self->{gzip_exports} });
 
     return 1;
 }
@@ -473,6 +531,8 @@ sub _compute_cohort_metrics {
 
     # Sampling narrows the vocabulary, not the individual records.
     if ( keys %$glob_hash > $context->{max_number_vars} ) {
+        die "--export-compact requires all reference variables; increase --max-number-vars to "
+          . scalar(keys %$glob_hash) . " or use --export\n" if defined $self->{export_compact};
         $glob_hash = randomize_variables( $glob_hash, $context );
     }
 
@@ -574,40 +634,6 @@ sub _process_patient_data {
     $$hash2serialize_ref->{tar_binary_hash} = $tar_binary_hash;
     $$hash2serialize_ref->{alignment_hash}  = $results_align if defined $align;
     return 1;
-}
-
-sub _perform_graph_calculations {
-    my ( $self, $ref_binary_hash, $cytoscape_json, $graph_stats,
-        $similarity_metric_cohort, $graph_min_weight, $graph_max_weight )
-      = @_;
-
-    my $graph;
-    if ($cytoscape_json) {
-        $graph = binary_hash2graph(
-            {
-                ref_binary_hash  => $ref_binary_hash,
-                json             => $cytoscape_json,
-                metric           => $similarity_metric_cohort,
-                graph_stats      => 1,
-                graph_min_weight => $graph_min_weight,
-                graph_max_weight => $graph_max_weight,
-                verbose          => $self->{verbose},
-            }
-        );
-    }
-
-    if ( defined $graph_stats ) {
-        cytoscape2graph(
-            {
-                graph   => $graph,
-                output  => $graph_stats,
-                metric  => $similarity_metric_cohort,
-                verbose => $self->{verbose},
-            }
-        );
-    }
-
-    return $graph;
 }
 
 sub _add_attribute {

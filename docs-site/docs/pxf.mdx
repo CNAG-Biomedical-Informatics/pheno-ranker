@@ -15,26 +15,14 @@ export const PxfFormatImage = () => (
   />
 );
 
-**PXF** stands for **P**henotype e**X**change **F**ormat. Pheno-Ranker reads
-[Phenopackets v2](https://phenopacket-schema.readthedocs.io/en/latest/phenopacket.html)
-serialized as JSON or YAML without requiring a custom configuration.
-
-<div className="phenoFormatSummary" aria-label="At a glance">
-  <div><span>Role</span><strong>Native input</strong></div>
-  <div><span>Accepted input</span><strong>Phenopacket JSON/YAML</strong></div>
-  <div><span>Configuration</span><strong>Built in</strong></div>
-  <div><span>Best for</span><strong>Phenopackets v2 records</strong></div>
-</div>
+Pheno-Ranker reads [Phenopackets v2](https://phenopacket-schema.readthedocs.io/en/latest/phenopacket.html)
+(PXF) in JSON or YAML without a configuration file. Use a collection of
+Phenopackets as the reference and, for patient ranking, one Phenopacket as the target.
 
 <figure className="phenoFormatFigure">
   <PxfFormatImage />
   <figcaption>Top-level Phenopacket fields and representative nested clinical content used for comparison.</figcaption>
 </figure>
-
-Phenopackets organize clinical information into top-level elements such as the
-subject, phenotypic features, diseases, measurements, medical actions, and
-interpretations. Pheno-Ranker compares the categorical content within those
-elements.
 
 <details>
 <summary>Browse an example Phenopacket</summary>
@@ -55,8 +43,7 @@ or [Datasette](https://lite.datasette.io/?json=https%3A%2F%2Fraw.githubuserconte
 3. In patient mode, also select one target Phenopacket.
 4. Select **Run analysis**.
 
-No configuration file is required. See the [Desktop guide](/desktop) for the
-visual workflow.
+See the [Desktop guide](/desktop) for the visual workflow.
 
 </TabItem>
 <TabItem value="cli" label="CLI">

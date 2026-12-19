@@ -13,7 +13,7 @@
   "app": {
     "windows": [{"label": "main", "title": "Pheno-Ranker", "width": 1440, "height": 900, "minWidth": 960, "minHeight": 640}],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; worker-src 'self' blob:; font-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; object-src 'none'; base-uri 'self'",
+      "csp": "default-src 'self'; script-src 'self' 'sha256-DZ4n/scA1uKZu5WNUKDxiN9FRcirg87C4L/3xEvm9jE=' 'sha256-nuQRz/L9m+eJSDu1YnYkl7/K7eynOEm5aDPVb3FCHAA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; worker-src 'self' blob:; font-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; object-src 'none'; base-uri 'self'",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; worker-src 'self' blob:; font-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:1420; object-src 'none'; base-uri 'self'"
     }
   },

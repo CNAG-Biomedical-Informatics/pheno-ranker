@@ -1,4 +1,5 @@
 import csv
+import gzip
 import json
 import tempfile
 import unittest
@@ -24,6 +25,15 @@ class MdsTests(unittest.TestCase):
                 for label, row in zip(labels, matrix):
                     writer.writerow([label, *row])
             return mds(source, metric, Path(temp) / "mds.json")
+
+    def test_gzipped_matrix_matches_plain_matrix(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "matrix.txt"
+            source.write_bytes(b"ID\ta\tb\na\t0\t3\nb\t3\t0\n")
+            compressed = source.with_suffix(".txt.gz")
+            compressed.write_bytes(gzip.compress(source.read_bytes()))
+            self.assertEqual(mds(source, "hamming", Path(temp) / "plain.json"),
+                             mds(compressed, "hamming", Path(temp) / "compressed.json"))
 
     def test_distance_and_identifiers(self):
         result = self.calculate("hamming", [[0, 3], [3, 0]])

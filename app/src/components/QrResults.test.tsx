@@ -16,8 +16,13 @@ beforeEach(() => {
     ? {text: async () => JSON.stringify([{id_from_qr: 'record-0', sex: {label: 'Female'}}])} as Blob : new Blob(['qr']))
 })
 it('paginates records, lazily loads one QR, and keeps the original files accessible', async () => {
-  const {unmount} = render(<QrResults job={job} disabled={false} onPrepare={vi.fn()} onSave={vi.fn()}><p>Original files</p></QrResults>)
+  const openFolder = vi.fn().mockResolvedValue(undefined)
+  const {unmount} = render(<QrResults job={job} disabled={false} onOpenFolder={openFolder} onPrepare={vi.fn()} onSave={vi.fn()}><p>Original files</p></QrResults>)
   await screen.findByAltText('QR code for record-0')
+  expect(screen.getByText('101 PNGs saved')).toBeInTheDocument()
+  expect(screen.getByText('qr/')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'Open output folder'}))
+  expect(openFolder).toHaveBeenCalledOnce()
   expect(api.download).toHaveBeenCalledTimes(1)
   expect(within(screen.getByRole('list', {name: 'QR records'})).getAllByRole('listitem')).toHaveLength(50)
   fireEvent.click(screen.getByRole('button', {name: 'Next'}))
@@ -27,6 +32,7 @@ it('paginates records, lazily loads one QR, and keeps the original files accessi
   await waitFor(() => expect(api.download).toHaveBeenCalledWith('qr-run', 'qr-100'))
   fireEvent.change(screen.getByLabelText('Find record'), {target: {value: 'no match'}})
   expect(screen.getByText('No matching records.')).toBeInTheDocument()
+  expect(screen.getByText('101 PNGs saved')).toBeInTheDocument()
   expect(screen.queryByRole('region', {name: 'Selected QR record'})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Output files'}))
   expect(screen.getByText('Original files')).toBeInTheDocument()
@@ -39,7 +45,7 @@ it('moves across QR pages with arrow keys without changing PDF selection', async
   fireEvent.click(screen.getByLabelText('Select record-2'))
   fireEvent.keyDown(screen.getByRole('button', {name: 'record-49'}), {key: 'ArrowDown'})
   expect(screen.getByRole('button', {name: 'record-50'})).toHaveFocus()
-  expect(screen.getByText('1 selected')).toBeInTheDocument()
+  expect(screen.getByText('1 selected for PDF')).toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('button', {name: 'record-50'}), {key: 'ArrowUp'})
   expect(screen.getByRole('button', {name: 'record-49'})).toHaveFocus()
   expect(screen.getByLabelText('Select record-2')).toBeChecked()
@@ -66,7 +72,21 @@ it('loads decoded profiles only on request and does not offer PDFs without a tem
   expect(await screen.findByText(/"Female"/)).toBeInTheDocument()
   rerender(<QrResults job={{...job, result: {warnings: [], artifacts: images}}} disabled={false} onPrepare={vi.fn()} onSave={vi.fn()}>{null}</QrResults>)
   expect(screen.queryByRole('button', {name: 'Create PDF for this record'})).not.toBeInTheDocument()
-  expect(screen.getByRole('button', {name: 'Save QR'})).toBeEnabled()
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: 'Select page'})).not.toBeInTheDocument()
+  expect(screen.getByRole('button', {name: 'Save a copy'})).toBeEnabled()
+})
+
+it('counts only QR PNGs on Windows and saves a copy of the displayed image', async () => {
+  const image = {...images[0], filename: 'qr\\record-0.png'}
+  const artifacts = [image, {...images[1], filename: 'other.png'}, {...decoded, filename: 'qr\\record-0.qr.json'}]
+  const save = vi.fn().mockResolvedValue(undefined)
+  render(<QrResults job={{...job, result: {warnings: [], artifacts}}} disabled={false} onPrepare={vi.fn()} onSave={save}>{null}</QrResults>)
+  await screen.findByAltText('QR code for record-0')
+  expect(screen.getByText('1 PNG saved')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'Save a copy'}))
+  await waitFor(() => expect(save).toHaveBeenCalledWith(image))
+  expect(save).toHaveBeenCalledOnce()
 })
 
 it('carries label files to PDF setup without offering enrichment in the PNG viewer', async () => {

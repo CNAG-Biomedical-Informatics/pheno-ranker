@@ -36,13 +36,14 @@ for my $dataset (qw(omim orpha)) {
         is $plan->({%$files, reference => [@{$files->{reference}}, {path => abs_path('t/data/individuals.json')}]})->{mode}, 'raw', 'additional references require raw data';
         is_deeply $plan->({reference => [{path => abs_path('t/data/individuals.json')}]}), {}, 'ordinary inputs are not substituted';
 
-        # Exercise command selection without repeatedly computing large matrices.
+        # Jaccard uses prepared vectors but not the finished Hamming matrix.
         for my $cached (0, 1) {
             my @commands;
             my @progress;
             no warnings 'redefine';
             local *Pheno::Ranker::Desktop::Service::_run_command = sub {shift; push @commands, [@_]};
-            execute_files($operation, {options => {%$defaults, ($operation eq 'cohort' ? (projection => 'none') : ()),
+            execute_files($operation, {options => {%$defaults, ($operation eq 'cohort'
+                ? (projection => 'none', 'similarity-metric-cohort' => 'jaccard') : ()),
                 ($cached ? () : ('include-terms' => ['diseases']))}}, $files,
                 {directory => $tmp, progress => sub {push @progress, shift}});
             my $command = join(' ', @{$commands[0]});
@@ -65,6 +66,38 @@ for my $relative ('share/diseases/hpo/orpha.pxf.json.gz', 'share/conf/config.yam
 my $files = {reference => [{path => "$root/share/diseases/hpo/orpha.pxf.json.gz"}]};
 my $plan = sub {Pheno::Ranker::Desktop::ReferenceCache::plan("$root", 'cohort', $files, $defaults)};
 is $plan->()->{mode}, 'cached', 'temporary complete bundle is eligible';
+my $manifest = $root->child('app/data/precomputed/orpha/manifest.json');
+my $metadata = JSON::XS::decode_json($manifest->slurp_raw);
+{
+    my $out = path(tempdir(CLEANUP => 1));
+    my $restore = sub { Pheno::Ranker::Desktop::ReferenceCache::restore_cohort($plan->(), $_[0], "$out") };
+    for my $options ({'matrix-format'=>'mtx'}, {'similarity-metric-cohort'=>'jaccard'},
+                     {'cytoscape-json'=>1}, {'graph-stats'=>1}) {
+        ok !$restore->($options), 'non-default matrix or graph uses normal computation';
+    }
+    ok $restore->({}), 'dense Hamming allowed without exports';
+    is_deeply [map {$_->basename} $out->children], ['matrix.txt'], 'no exports when disabled';
+    $out->child('matrix.txt')->remove;
+    my $matrix = $manifest->sibling('orpha.hamming.matrix.txt.gz');
+    my $contents = $matrix->slurp_raw;
+    $matrix->spew_raw(substr($contents,0,-1) . chr(ord(substr($contents,-1)) ^ 1));
+    ok !$restore->({export=>1}), 'corruption in same-size matrix is detected';
+    is scalar($out->children), 0, 'corrupt matrix leaves no files';
+    $matrix->spew_raw($contents);
+    my $qr = $manifest->sibling('orpha.cohort.ref_binary_hash.json.gz');
+    $qr->remove;
+    ok !$restore->({export=>1}), 'missing QR export requires computation';
+    is scalar($out->children), 0, 'no partial exports on failure';
+    ok $restore->({}), 'missing optional QR export does not block matrix-only runs';
+    path('app/data/precomputed/orpha/orpha.cohort.ref_binary_hash.json.gz')->copy($qr);
+}
+$manifest->spew_raw(JSON::XS::encode_json({%$metadata,formatVersion=>1}));
+is $plan->()->{mode}, 'raw', 'superseded bundle format falls back to original reference';
+$manifest->spew_raw(JSON::XS::encode_json($metadata));
+my $extra = $root->child('app/data/precomputed/orpha/orpha.ref_binary_hash.json');
+$extra->spew_raw('{}');
+is $plan->()->{mode}, 'raw', 'conflicting vector formats cannot bypass bundle validation';
+$extra->remove;
 $root->child('app/data/precomputed/orpha/orpha.labels.json.gz')->spew_raw('corrupt');
 is $plan->()->{mode}, 'raw', 'damaged cache falls back to source';
 path('app/data/precomputed/orpha/orpha.labels.json.gz')->copy($root->child('app/data/precomputed/orpha/orpha.labels.json.gz'));

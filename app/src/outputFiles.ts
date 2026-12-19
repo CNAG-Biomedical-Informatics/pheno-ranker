@@ -4,7 +4,7 @@ export function isAdvancedOutput(file: OutputFile): boolean {
   const name = file.filename.replaceAll('\\', '/').split('/').at(-1) || ''
   return name === 'run.json' || name === 'collection-labels.json' || /\.log$/i.test(name) || name.endsWith('.payload.txt') || name.endsWith('.qr.json')
     || /^alignment\./.test(name) || /^export\./.test(name)
-    || /\.(glob_hash|ref_hash|ref_binary_hash|coverage_stats|labels|alignment_hash)\.json(?:\.gz)?$/.test(name)
+    || /\.(glob_hash|ref_hash|ref_binary_hash(?:\.compact)?|coverage_stats|labels|alignment_hash)\.json(?:\.gz)?$/.test(name)
 }
 
 export function outputDescription(file: OutputFile): string | undefined {

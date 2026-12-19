@@ -94,7 +94,10 @@ Ensure that the `pheno-ranker` directory is set correctly:
 time ../pheno-ranker/bin/pheno-ranker -r clinical_filtered.json -e tcga -config clinical_filtered_config.yaml --max-matrix-records-in-ram 10000
 ```
 
-This calculation takes approximately **1:15 min** (1 core on an Apple M2 Pro). The `--max-matrix-records-in-ram 10000` flag improves efficiency by utilizing RAM, making the process about **2x faster**.
+In the original TCGA benchmark on one Apple M2 Pro core, this command took
+about 1 minute 15 seconds. Raising the threshold to 10,000 let the matrix fit
+in the comparison cache and roughly halved the runtime in that test.
+The [time and memory trade-off](/faq#cli) depends on the dataset and hardware.
 
 :::tip[Large outputs]
 The default cohort output is a dense `matrix.txt`, which is convenient for the included R scripts but can become large. If you do not need a dense matrix, use Matrix Market output:
@@ -260,11 +263,9 @@ existing scores without running Pheno-Ranker. Desktop users can open it through
 [Go to the Pheno-Ranker Use Cases Playground](https://cnag-biomedical-informatics.github.io/sql.js-httpvfs-playground/). Note that you will need to select TCGA tab.
 
 
-:::warning[Proof-of-concept]
-The current interface is experimental and intended to demonstrate the workflow.
+Each result links to the corresponding GDC case. The playground shows stored
+scores, not a comparison of the individual clinical fields.
 
-At this time, we don’t display the matched HPO terms—this feature will be available in a future release. However, each result includes a clickable link to the corresponding GDC case entry, so you can quickly review the detailed information.
-:::
 ## Citation
 
 If you use this information in your research, please cite the following:

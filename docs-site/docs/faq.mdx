@@ -33,7 +33,7 @@ Yes. See the [license](https://github.com/mrueda/pheno-ranker/blob/main/LICENSE)
 <summary>Where can I download Pheno-Ranker?</summary>
 
 For the graphical application, follow [Install Desktop](/desktop#install-desktop).
-For terminal and scripted workflows, see [CLI installation](/download-and-installation),
+For terminal and scripted workflows, see [CLI installation](/download-and-installation#command-line-interface),
 including CPAN, an isolated Conda environment, GitHub, and Docker.
 
 </details>
@@ -41,10 +41,9 @@ including CPAN, an isolated Conda environment, GitHub, and Docker.
 <details>
 <summary>What happened to the Web App UI?</summary>
 
-The former hosted R-Shiny Web App UI is **no longer maintained**. From v1.09, the
-[Desktop App](/desktop) is the current graphical interface and runs analyses
-locally. The [`pheno-ranker` command-line interface](/usage) remains supported
-for terminal and scripted workflows, locally or through Docker.
+The hosted R-Shiny Web App UI is **no longer maintained**. Use
+[Pheno-Ranker Desktop](/desktop) to run the analyses locally, or the
+[CLI](/usage) for scripted workflows.
 
 The [original Web App UI documentation](https://cnag-biomedical-informatics.github.io/pheno-ranker-ui/)
 remains available as an archival reference for the published work.
@@ -112,7 +111,8 @@ about exports, filtering, and similarity metrics.
 <details>
 <summary>Do you have estimates on CPU time and RAM depending on size?</summary>
 
-Expected times and memory using an imported `CSV` with 19 columns:
+These measurements used a 19-column CSV on the machine described below.
+Runtime and memory use vary with the number of features and the selected outputs.
 
 | Rows  |Cohort |      | Patient|      |
 | ---   |------ |----- | ----   | ---  |
@@ -128,9 +128,14 @@ Expected times and memory using an imported `CSV` with 19 columns:
 1 x Intel(R) Xeon(R) W-1350P @ 4.00GHz - 32GB RAM - SSD
 
 :::note[* About RAM usage in cohort mode]
-After reaching 5,000 rows, Pheno-Ranker switches to a RAM-efficient mode, calculating the full symmetric matrix without storing it in memory. However, this trade-off makes the computation slower. You can adjust this threshold using the `--max-matrix-records-in-ram` argument.
+For a dense matrix, Pheno-Ranker computes each pair once and reuses the result
+for the other half of the matrix. **Above 5,000 records** it recomputes the
+second half instead, reducing memory use. Raising `--max-matrix-records-in-ram`
+can save time at the cost of more RAM. It does not change the scores or speed
+up MDS. The benefit varies by dataset and hardware.
 
-For large cohorts where a dense `N x N` text matrix is not required, use `--matrix-format mtx` to write a sparse Matrix Market coordinate file. This mode is always RAM-light, stores one triangle of the symmetric matrix, writes only non-zero values, and does not use the dense matrix cache controlled by `--max-matrix-records-in-ram`.
+If your downstream tools support Matrix Market, `--matrix-format mtx` writes
+only nonzero entries from one triangle. It does not use the dense matrix cache.
 
 ```bash
 pheno-ranker -r individuals.json --matrix-format mtx -o matrix.mtx
@@ -162,15 +167,15 @@ Choose the reference terms before exporting: **the exported reference vector is 
 pheno-ranker -r individuals.json -e my_export_prefix --include-terms phenotypicFeatures
 ```
 
-Then, you can re-use the exported data using the flag `--prp|precomputed-ref-prefix`. Note that that the **include/exclude terms only will apply to the target as the reference vector is fixed**:
+Reuse the prefix with `--prp` (short for `--precomputed-ref-prefix`).
+Include and exclude options now apply **only to the target**:
 
 ```bash
 pheno-ranker --prp my_export_prefix -t patient.json --include-terms phenotypicFeatures --sort-by jaccard
 ```
 
-Where `my_export_prefix` is the prefix you used for the export with `-e`. The files used will be `*.{glob_hash,ref_hash,ref_binary_hash,coverage_stats}.json`.
-
-Note that the exported `JSON` files can also be **gzipped**.
+For a smaller unweighted reference, use [`--export-compact`](/usage) instead
+of `-e`. Both formats work with `--prp` and can be **gzipped**.
 
 :::warning[What happens if I don't exclude/include terms in patient mode?]
 As the global vector is built using the reference cohort(s), it's really not that important. However, one value that can be affected is the **INTERSECT-RATE(%)**, as it uses all the variables for the target. If you don't restrict it, it may account for terms not present in the precomputed data.

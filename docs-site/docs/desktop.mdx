@@ -8,17 +8,13 @@ import TabItem from '@theme/TabItem';
 import Link from '@docusaurus/Link';
 import DesktopScreenshot from '@site/src/components/DesktopScreenshot';
 
-Pheno-Ranker Desktop provides a local graphical interface for patient ranking,
-cohort comparison, and companion tools. It uses the same analysis engine as the
-[CLI](/usage), while adding guided setup, run history, and interactive results.
-
-The [video tutorials](/video-tutorials) introduce the app and walk through
-cohort comparison and patient ranking.
+Compare cohorts, rank matches for a patient and inspect results locally on
+Windows, macOS or Linux. The [video tutorials](/video-tutorials) show both
+analysis modes. For scripts, the [CLI](/usage) uses the same engine.
 
 <div className="button-row">
   <a className="button button--primary" href="https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/releases">Download Desktop</a>
   <Link className="button button--secondary" to="#first-analysis">Run the example</Link>
-  <Link className="button button--secondary" to="/download-and-installation">Install the CLI</Link>
 </div>
 
 :::note[Local analysis]
@@ -282,11 +278,14 @@ can contain record IDs, run names and input filenames.
 <details>
 <summary><strong>OMIM, ORPHA, and precomputed references</strong></summary>
 
-Bundled OMIM and ORPHA use precomputed references in patient and cohort mode.
-Metrics, ranking limits, graph filters, and projections can still be changed.
-Changing data preparation, such as included terms, HPO ancestors, configuration,
-or weights, rebuilds the reference from the bundled source data. Cohort mode
-always computes the requested pairwise comparisons.
+For OMIM and ORPHA, Desktop loads the **finished Hamming matrix and MDS plot**
+with the default cohort settings. It writes the usual output files, so you
+can inspect neighbors, select a subcohort, or add UMAP. Desktop calculates
+other metrics and projections on request. Patient mode ranks the selected
+target against the prepared reference.
+
+Changing the included terms, HPO ancestors, configuration, or weights rebuilds
+the reference from the original data. Ranking limits and graph filters do not.
 
 </details>
 

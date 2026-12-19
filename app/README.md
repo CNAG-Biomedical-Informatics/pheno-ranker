@@ -171,7 +171,7 @@ dependencies and bundled datasets remain outside the CPAN distribution.
 
 Compressed OMIM/ORPHA reference bundles are stored separately in
 `app/data/precomputed/` and copied into the Desktop package. Rebuild and verify
-them with `python3 app/scripts/build-precomputed-references.py` from the repository
+them with `app/.venv/bin/python app/scripts/build-precomputed-references.py` from the repository
 root. See that directory's README for settings and provenance. These bundles are
 outside CPAN and are reused automatically when analysis settings are compatible.
 
@@ -179,8 +179,8 @@ outside CPAN and are reused automatically when analysis settings are compatible.
 
 In Setup, select patient or cohort mode and **Use cases** to load the bundled
 OMIM or ORPHA disease reference. Patient mode also
-loads a published example patient and uses Jaccard ranking. Cohort mode runs
-all-pairs Hamming comparisons, which may take several minutes; large-result
+loads a published example patient and uses Jaccard ranking. Cohort mode loads
+the finished Hamming matrix and MDS coordinates by default; large-result
 safeguards may omit graph and MDS previews. Loading replaces inputs
 and settings; it does not submit a job.
 Both examples work offline. See `engine/examples/README.md` for provenance and

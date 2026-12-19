@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {Download, FileText} from 'lucide-react'
+import {Download, FileText, FolderOpen} from 'lucide-react'
 import * as api from '../api'
 import type {Job, OutputFile} from '../types'
 import type {RunAction} from '../handoffs'
@@ -9,14 +9,15 @@ import QrString from './QrString'
 const name = (file: OutputFile) => file.filename.replaceAll('\\', '/').split('/').at(-1)!.replace(/\.png$/i, '')
 const pageSize = 50
 
-export default function QrResults({job, onSave, onPrepare, disabled, pdfAvailable = true, children}: {
+export default function QrResults({job, onOpenFolder, onSave, onPrepare, disabled, pdfAvailable = true, children}: {
   job: Job; onSave: (file: OutputFile) => Promise<void>; onPrepare: (action: RunAction) => Promise<void>
-  disabled: boolean; pdfAvailable?: boolean; children: ReactNode
+  onOpenFolder?: () => Promise<void>; disabled: boolean; pdfAvailable?: boolean; children: ReactNode
 }) {
   const limits = useLimits()
   const artifacts = job.result?.artifacts || []
   const images = artifacts.filter(file => /^qr\/[^/]+\.png$/i.test(file.filename.replaceAll('\\', '/')))
   const decoded = artifacts.find(file => file.filename.replaceAll('\\', '/') === 'qr/decoded.json')
+  const canCreatePdfs = !!decoded && pdfAvailable
   const template = artifacts.find(file => file.filename.replaceAll('\\', '/') === 'qr/glob_hash.json')
   const labels = artifacts.find(file => file.filename.replaceAll('\\', '/') === 'qr/labels.json')
   const [filesView, setFilesView] = useState(false)
@@ -85,26 +86,34 @@ export default function QrResults({job, onSave, onPrepare, disabled, pdfAvailabl
   const profile = active && profiles?.get(name(active).toLowerCase())
   const profileText = profile ? JSON.stringify(profile, null, 2) : ''
   return <section aria-label="QR results">
-    <nav className="cohort-views" aria-label="QR result views">
-      <button aria-pressed={!filesView} onClick={() => setFilesView(false)}>Records ({images.length.toLocaleString()})</button>
-      <button aria-pressed={filesView} onClick={() => setFilesView(true)}>Output files</button>
-    </nav>
+    <div className="qr-results-header">
+      <nav className="cohort-views" aria-label="QR result views">
+        <button aria-pressed={!filesView} onClick={() => setFilesView(false)}>Records</button>
+        <button aria-pressed={filesView} onClick={() => setFilesView(true)}>Output files</button>
+      </nav>
+      <div className="qr-saved">
+        {images.length > 0 && <span><strong>{images.length.toLocaleString()} {images.length === 1 ? 'PNG' : 'PNGs'} saved</strong> in the <code>qr/</code> subfolder</span>}
+        {onOpenFolder && <button onClick={onOpenFolder}><FolderOpen/>Open output folder</button>}
+      </div>
+    </div>
     {filesView ? children : <>
       <div className="result-actions">
         <label>Find record<input type="search" value={query} onChange={event => {setQuery(event.target.value); setPage(0)}}/></label>
-        <span>{selected.size.toLocaleString()} selected</span>
-        <button disabled={!visible.length} onClick={() => setSelected(old => new Set([...old, ...visible.map(file => file.id)]))}>Select page</button>
-        <button disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</button>
-        {decoded && <button className="primary" disabled={disabled || busy || !pdfAvailable || !selected.size} onClick={() => prepare(images.filter(file => selected.has(file.id)))}><FileText/>Create PDFs for selected records</button>}
+        {canCreatePdfs && <>
+          <span>{selected.size.toLocaleString()} selected for PDF</span>
+          <button disabled={!visible.length} onClick={() => setSelected(old => new Set([...old, ...visible.map(file => file.id)]))}>Select page</button>
+          <button disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</button>
+          <button className="primary" disabled={disabled || busy || !selected.size} onClick={() => prepare(images.filter(file => selected.has(file.id)))}><FileText/>Create PDFs for selected records</button>
+        </>}
       </div>
       {error && <p role="alert">{error}</p>}
       {!decoded && <p className="alignment-note">To view profiles or create PDFs, encode again with the matching global hash.</p>}
       <div className="qr-record-browser">
         <div>
           <ul ref={recordList} className="qr-record-list" aria-label="QR records">{visible.map(file => <li key={file.id}>
-            <input type="checkbox" aria-label={`Select ${name(file)}`} checked={selected.has(file.id)} onChange={event => setSelected(old => {
+            {canCreatePdfs && <input type="checkbox" aria-label={`Select ${name(file)}`} checked={selected.has(file.id)} onChange={event => setSelected(old => {
               const next = new Set(old); if (event.target.checked) next.add(file.id); else next.delete(file.id); return next
-            })}/>
+            })}/>}
             <button aria-pressed={file.id === active?.id} onClick={() => setActiveId(file.id)} onKeyDown={event => {
               if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return
               event.preventDefault()
@@ -124,8 +133,8 @@ export default function QrResults({job, onSave, onPrepare, disabled, pdfAvailabl
           <h3>{name(active)}</h3>
           {imageError ? <p role="alert">{imageError}</p> : url ? <img src={url} alt={`QR code for ${name(active)}`}/> : <p role="status">Loading QR image...</p>}
           <div className="result-actions">
-            <button disabled={busy || disabled} onClick={() => void perform(() => onSave(active))}><Download/>Save QR</button>
-            {decoded && <button className="primary" disabled={busy || disabled || !pdfAvailable} onClick={() => prepare([active])}><FileText/>Create PDF for this record</button>}
+            <button disabled={busy || disabled} onClick={() => void perform(() => onSave(active))}><Download/>Save a copy</button>
+            {canCreatePdfs && <button className="primary" disabled={busy || disabled} onClick={() => prepare([active])}><FileText/>Create PDF for this record</button>}
           </div>
           <QrString jobId={job.id} artifact={artifacts.find(file => file.filename.replaceAll('\\', '/') === active.filename.replaceAll('\\', '/').replace(/\.png$/i, '.payload.txt'))}
             metadata={artifacts.find(file => file.filename.replaceAll('\\', '/') === active.filename.replaceAll('\\', '/').replace(/\.png$/i, '.qr.json'))}/>

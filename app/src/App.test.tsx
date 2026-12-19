@@ -343,6 +343,37 @@ it('loads and runs the CSV example without redundant confirmations', async () =>
   expect(confirmAction).not.toHaveBeenCalled()
 })
 
+it('switches between offline plot examples and submits only the chosen source', async () => {
+  vi.mocked(api.operations).mockResolvedValue([{id: 'summary', label: 'Phenotype summary plot', description: '', available: true,
+    options: [{name: 'output-format', kind: 'select', label: 'Output format', values: ['html'], default: 'html'}],
+    input: {files: [{name: 'source', label: 'BFF or PXF records', required: true, multiple: false}]}}])
+  vi.mocked(api.example)
+    .mockResolvedValueOnce({source: [{id: 'bff', filename: 'individuals.json', bytes: 30, directory: false}]})
+    .mockResolvedValueOnce({source: [{id: 'pxf', filename: 'pxf_random_100.json', bytes: 50, directory: false}]})
+  vi.mocked(api.submit).mockResolvedValue({id: 'plot', conversion: 'summary', status: 'queued', created: 3, sources: ['pxf_random_100.json'], options: {}})
+  vi.mocked(confirmAction).mockClear()
+  render(<App/>)
+  fireEvent.click(await screen.findByRole('button', {name: 'Tools'}))
+  fireEvent.click(await screen.findByRole('button', {name: 'Phenotype summary plot'}))
+  const run = screen.getByRole('button', {name: 'Run utility'})
+  expect(run).toBeDisabled()
+  expect(screen.queryByText('Advanced options')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'BFF (36 records)'}))
+  await screen.findByRole('button', {name: 'Remove individuals.json'})
+  expect(api.example).toHaveBeenLastCalledWith('summary-bff')
+  expect(run).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', {name: 'PXF (100 records)'}))
+  await screen.findByRole('button', {name: 'Remove pxf_random_100.json'})
+  expect(api.example).toHaveBeenLastCalledWith('summary-pxf')
+  expect(screen.queryByRole('button', {name: 'Remove individuals.json'})).not.toBeInTheDocument()
+  expect(api.submit).not.toHaveBeenCalled()
+  fireEvent.click(run)
+  await waitFor(() => expect(api.submit).toHaveBeenCalledWith(expect.objectContaining({
+    conversion: 'summary', input: {files: {source: ['pxf']}}, options: {'output-format': 'html'},
+  })))
+  expect(confirmAction).not.toHaveBeenCalled()
+})
+
 it.each([
   ['summary', 'Phenotype summary plot'],
   ['qr-encode', 'Encode QR codes'],
@@ -550,8 +581,11 @@ it('separates examples from use cases and loads a use case without submitting', 
   expect(screen.queryByLabelText('Use case')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: 'Use cases'}))
   expect(screen.queryByRole('button', {name: 'Load example'})).not.toBeInTheDocument()
-  fireEvent.change(await screen.findByLabelText('Use case'), {target: {value: 'orpha'}})
-  expect(screen.queryByRole('option', {name: /Phenopacket corpus/})).not.toBeInTheDocument()
+  const picker = screen.getByLabelText('Use case')
+  expect(picker).toHaveValue('orpha')
+  expect(within(picker).getAllByRole('option').map(option => option.textContent)).toEqual([
+    'ORPHA disease profiles', 'OMIM disease profiles', 'Phenopacket Store collections',
+  ])
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
   await waitFor(() => expect(api.example).toHaveBeenCalledWith('orpha', 'cohort'))
   expect(await screen.findByText('Ready to run')).toBeInTheDocument()
@@ -572,6 +606,7 @@ it('loads Store collections as one reference and waits for a patient target', as
   render(<App/> )
   fireEvent.click(await screen.findByRole('button', {name: /Patient Rank reference/}))
   fireEvent.click(await screen.findByRole('button', {name: 'Use cases'}))
+  expect(screen.getByLabelText('Use case')).toHaveValue('orpha')
   fireEvent.change(screen.getByLabelText('Use case'), {target: {value: 'store'}})
   fireEvent.click(await screen.findByRole('button', {name: 'Select all collections'}))
   fireEvent.click(screen.getByRole('button', {name: 'Load as one cohort'}))
@@ -585,6 +620,7 @@ it('loads a use case over existing settings without a confirmation or starting a
   vi.mocked(api.example).mockResolvedValue({reference: [{id: 'omim', filename: 'omim.pxf.json.gz', bytes: 1, directory: false}]})
   render(<App/> )
   fireEvent.click(await screen.findByRole('button', {name: 'Use cases'}))
+  fireEvent.change(screen.getByLabelText('Use case'), {target: {value: 'omim'}})
   fireEvent.change(screen.getByLabelText('Run note'), {target: {value: 'keep this'}})
   vi.mocked(api.example).mockClear()
   vi.mocked(confirmAction).mockClear()
@@ -597,7 +633,7 @@ it('loads a use case over existing settings without a confirmation or starting a
 })
 
 it('clears use-case data and settings when choosing User files, without restoring them on return', async () => {
-  vi.mocked(api.example).mockResolvedValue({reference: [{id: 'omim', filename: 'omim.pxf.json.gz', bytes: 1, directory: false}]})
+  vi.mocked(api.example).mockResolvedValue({reference: [{id: 'orpha', filename: 'orpha.pxf.json.gz', bytes: 1, directory: false}]})
   render(<App/>)
   fireEvent.click(await screen.findByRole('button', {name: 'Use cases'}))
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
@@ -619,6 +655,7 @@ it('loads the disease reference in cohort mode without switching to patient mode
   render(<App/> )
   fireEvent.click(await screen.findByRole('button', {name: /cohort Compare all/}))
   fireEvent.click(screen.getByRole('button', {name: 'Use cases'}))
+  fireEvent.change(screen.getByLabelText('Use case'), {target: {value: 'omim'}})
   fireEvent.click(screen.getByRole('button', {name: 'Load use case'}))
   await waitFor(() => expect(api.example).toHaveBeenCalledWith('omim', 'cohort'))
   expect(await screen.findByText('Ready to run')).toBeInTheDocument()

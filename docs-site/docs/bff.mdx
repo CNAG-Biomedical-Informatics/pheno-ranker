@@ -16,24 +16,15 @@ export const BffFormatImage = () => (
   />
 );
 
-**BFF** stands for **B**eacon **F**riendly **F**ormat. The [BFF](https://b2ri-documentation.readthedocs.io/en/latest/data-ingestion) is a data exchange format composed of 7 `JSON` files. These files correspond to the 7 entities of the [Beacon v2 Models](https://docs.genomebeacons.org/models).
-
-<div className="phenoFormatSummary" aria-label="At a glance">
-  <div><span>Role</span><strong>Native input</strong></div>
-  <div><span>Accepted input</span><strong><code>individuals.json</code> array</strong></div>
-  <div><span>Configuration</span><strong>Built in</strong></div>
-  <div><span>Best for</span><strong>Beacon v2 individual-level records</strong></div>
-</div>
+Pheno-Ranker reads the [individuals](https://docs.genomebeacons.org/schemas-md/individuals_defaultSchema)
+collection from [Beacon Friendly Format (BFF)](https://b2ri-documentation.readthedocs.io/en/latest/data-ingestion).
+Use the `individuals.json` array as your reference cohort. You do not need the
+other [Beacon v2 entities](https://docs.genomebeacons.org/models) or a configuration file.
 
 <figure className="phenoFormatFigure">
   <BffFormatImage />
   <figcaption>Beacon entity context; Pheno-Ranker directly reads the <code>individuals</code> collection.</figcaption>
 </figure>
-
-:::info[About Beacon v2 Models' entities]
-Of the seven entities (a.k.a., entry types) in the Beacon v2 Models, [individuals](https://docs.genomebeacons.org/schemas-md/individuals_defaultSchema) is typically the only one that contains phenotypic data (represented at **record-level** granularity).
-:::
-`Pheno-Ranker` accepts data from the [individuals](https://docs.genomebeacons.org/schemas-md/individuals_defaultSchema) entity, serialized in [BFF](https://b2ri-documentation.readthedocs.io/en/latest/data-ingestion) format (`individuals.json`).
 
 <details>
 <summary>Browsing BFF `JSON` data</summary>
@@ -44,6 +35,7 @@ You can browse a public BFF v2 file with the following **JSON viewers**:
 * [Datasette](https://lite.datasette.io/?json=https%3A%2F%2Fraw.githubusercontent.com%2Fcnag-biomedical-informatics%2Fpheno-ranker%2Fmain%2Ft%2Fdata%2Findividuals.json#/data?sql=select+*+from+individuals)
 
 </details>
+
 ## Run This Format
 
 <Tabs defaultValue="desktop" groupId="interface">
@@ -54,8 +46,7 @@ You can browse a public BFF v2 file with the following **JSON viewers**:
 3. In patient mode, also select the target record.
 4. Select **Run analysis**.
 
-No configuration file is required. See the [Desktop guide](/desktop) for the
-visual workflow.
+See the [Desktop guide](/desktop) for the visual workflow.
 
 </TabItem>
 <TabItem value="cli" label="CLI">

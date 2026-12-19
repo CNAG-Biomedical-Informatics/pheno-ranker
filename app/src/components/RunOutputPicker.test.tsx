@@ -31,6 +31,9 @@ it('distinguishes binary profiles, templates and precomputed files', () => {
   expect(reusableOutputs(analysis, 'qr-encode', 'template').map(file => file.filename)).toEqual(['export.glob_hash.json'])
   expect(reusableOutputs(analysis, 'cohort', 'precomputed')).toHaveLength(4)
   expect(reusableOutputs(analysis, 'cohort', 'reference')).toEqual([])
+  analysis.result.artifacts[0] = artifact('export.ref_binary_hash.compact.json')
+  expect(reusableOutputs(analysis, 'cohort', 'precomputed')).toHaveLength(4)
+  expect(reusableOutputs(analysis, 'qr-encode', 'source')).toEqual([])
 })
 
 it('reports unavailable files without submitting a job', async () => {

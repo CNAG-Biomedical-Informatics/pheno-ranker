@@ -5,6 +5,7 @@ import * as api from '../api'
 import type { Job } from '../types'
 import Plotly from 'plotly.js-dist-min'
 import cytoscape from 'cytoscape'
+import summaryNavigation from '../report/summaryNavigation.js?raw'
 
 vi.mock('../api', () => ({download: vi.fn(), pairAlignment: vi.fn(), inspect: vi.fn()}))
 vi.mock('plotly.js-dist-min', () => ({default: {newPlot: vi.fn().mockResolvedValue(undefined), restyle: vi.fn(), relayout: vi.fn(), purge: vi.fn(), Plots: {resize: vi.fn()}}}))
@@ -36,8 +37,8 @@ it('does not open an advanced file automatically when no main result exists', ()
   expect(screen.getByText('Open Advanced files to inspect supporting outputs.')).toBeInTheDocument()
   expect(api.download).not.toHaveBeenCalled()
 })
-it('isolates summary filtering without allowing access to the app origin', async () => {
-  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:summary-report')
+it('scrolls inside a sandboxed summary without navigating away from the blob', async () => {
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:summary-report')
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   vi.mocked(api.download).mockResolvedValue(new Blob(['<html></html>'], {type: 'text/html'}))
   const {unmount} = render(<Results job={{...job, conversion: 'summary', result: {warnings: [], artifacts: [
@@ -45,6 +46,20 @@ it('isolates summary filtering without allowing access to the app origin', async
   ]}}} onReuse={vi.fn()} onSave={vi.fn()}/>)
   const frame = await screen.findByTitle('Phenotype summary report')
   expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
+  const html = await new Promise<string>(resolve => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsText(create.mock.calls[0][0] as Blob)
+  })
+  expect(html).toContain('<script>' + summaryNavigation + '</script>')
+  render(<><nav className="report-nav"><a href="#methods">Reading this report</a></nav><details id="methods"/></>)
+  const methods = document.getElementById('methods') as HTMLDetailsElement
+  methods.scrollIntoView = vi.fn()
+  // Run only the bundled handler, never the downloaded HTML.
+  new Function('document', summaryNavigation)(document)
+  expect(fireEvent.click(screen.getByRole('link', {name: 'Reading this report'}))).toBe(false)
+  expect(methods.open).toBe(true)
+  expect(methods.scrollIntoView).toHaveBeenCalledWith({block: 'start'})
   fireEvent.click(screen.getByRole('button', {name: 'Expand plot'}))
   expect(screen.getByRole('dialog', {name: 'Phenotype summary report'})).toContainElement(frame)
   expect(frame).toHaveAttribute('src', 'blob:summary-report')

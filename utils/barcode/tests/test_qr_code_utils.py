@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import gzip
 import json
 import subprocess
 import sys
@@ -14,6 +15,37 @@ import qr_code_utils  # noqa: E402
 
 
 class QRCodeUtilsTest(unittest.TestCase):
+    def test_gzip_qr_and_pdf_round_trip(self):
+        try:
+            from pyzbar.pyzbar import decode  # noqa: F401
+        except ImportError:
+            self.skipTest("QR decoding needs pyzbar and the system zbar library")
+        key = "phenotypicFeatures.HP:0001250.type.id.HP:0001250"
+        inputs = {
+            "vectors": {"sample": {"binary_digit_string": "1"}},
+            "template": {key: 1},
+            "labels": {key: "Seizure"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, data in inputs.items():
+                (root / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(data).encode()))
+
+            def run(tool, *args):
+                result = subprocess.run([sys.executable, str(UTILS_DIR / tool), *args],
+                                        cwd=root, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            run("pheno-ranker2barcode", "-i", "vectors.json.gz", "-o", "qr")
+            run("barcode2pheno-ranker", "-i", "qr/sample.png", "-t", "template.json.gz", "-o", "decoded.json.gz")
+            run("pheno-ranker2pdf", "-j", "decoded.json.gz", "-q", "qr/sample.png", "--template",
+                "template.json.gz", "--labels", "labels.json.gz", "-t", "pxf", "-o", "pdf", "--test")
+            self.assertTrue((root / "pdf/sample.pdf").read_bytes().startswith(b"%PDF-"))
+            with gzip.open(root / "decoded.json.gz", "rt", encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle), [
+                    {"id_from_qr": "sample", "phenotypicFeatures": [{"type": {"id": "HP:0001250"}}]}
+                ])
+
     def test_only_pdf_cli_exposes_label_enrichment(self):
         for executable in ('barcode2pheno-ranker', 'pheno-ranker2barcode', 'pheno-ranker2pdf'):
             help_text = subprocess.check_output([sys.executable, str(UTILS_DIR / executable), '--help'], text=True)

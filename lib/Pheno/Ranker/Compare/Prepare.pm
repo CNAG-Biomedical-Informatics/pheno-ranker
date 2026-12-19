@@ -37,11 +37,14 @@ sub create_glob_and_ref_hashes {
             }
         );
 
-        # Load big hash ref_hash_flattened
+        # Keep each record's own variables for encoding once the full set
+        # of reference variables is known.
         $ref_hash_flattened->{$id} = $ref_hash;
 
-        # Discover the vocabulary as we go, without copying it for every
-        # record. Assign positions only after all records have been seen.
+        # Update only this record's keys in place. A new variable adds one
+        # key; a repeated variable updates its weight without adding a column.
+        # Rebuilding { %$glob_hash, %$ref_hash } here would copy every key
+        # seen so far, even for a record with only a handful of variables.
         @{$glob_hash}{ keys %$ref_hash } = values %$ref_hash;
 
         # To keep track of array element indexes

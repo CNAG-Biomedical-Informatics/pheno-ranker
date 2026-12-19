@@ -1,5 +1,6 @@
 import copy
 import base64
+import gzip
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,21 @@ import bff_pxf_plot_utils as plot
 class PlotTest(unittest.TestCase):
     def tearDown(self):
         plt.close("all")
+
+    def test_compressed_inputs(self):
+        examples = {
+            "json": '[{"id":"a","phenotypicFeatures":[]}]',
+            "yaml": "- id: a\n  phenotypicFeatures: []\n",
+            "yml": "- id: a\n  phenotypicFeatures: []\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for ext, text in examples.items():
+                source = Path(tmp) / f"records.{ext}.gz"
+                source.write_bytes(gzip.compress(text.encode()))
+                with self.subTest(ext=ext), patch.object(sys, "argv", ["bff-pxf-plot", "-i", str(source)]), \
+                        patch.object(plot, "plot_data") as render:
+                    plot.main_generate()
+                    render.assert_called_once_with([{"id": "a", "phenotypicFeatures": []}], "output_plots.html")
 
     def test_count_percentiles_include_zeros_and_use_linear_interpolation(self):
         stats = plot.distribution_summary([9, 0, 1, 0])

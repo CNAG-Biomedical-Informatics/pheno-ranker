@@ -1,5 +1,6 @@
 import argparse
 import base64
+import gzip
 from io import BytesIO
 import json
 import textwrap
@@ -172,18 +173,15 @@ def normalize_category_label(value):
 
 
 def load_data(file_path):
-    """
-    Load data from a JSON or YAML file based on the file extension.
-    """
-    _, file_ext = os.path.splitext(file_path)
-    if file_ext.lower() == '.json':
-        with open(file_path, 'r', encoding='utf-8') as file:
-            return json.load(file)
-    elif file_ext.lower() in ['.yaml', '.yml']:
-        with open(file_path, 'r', encoding='utf-8') as file:
-            return yaml.safe_load(file)
-    else:
+    """Choose the parser from the original extension, before optional .gz."""
+    name = str(file_path).lower()
+    compressed = name.endswith('.gz')
+    extension = os.path.splitext(name[:-3] if compressed else name)[1]
+    if extension not in ('.json', '.yaml', '.yml'):
         raise ValueError("Unsupported file type. Please use a JSON or YAML file.")
+    opener = gzip.open if compressed else open
+    with opener(file_path, 'rt', encoding='utf-8') as file:
+        return json.load(file) if extension == '.json' else yaml.safe_load(file)
 
 def draw_summary_axis(ax, key, values, categorical=False):
     """Draw comparable counts without relying on pie areas or crowded legends."""
@@ -600,7 +598,10 @@ def validate_file_extension(file_name, valid_extensions):
 # Main functions for CLI
 def main_generate():
     parser = argparse.ArgumentParser(description='Process BFF/PXF (JSON or YAML) data and generate a self-contained HTML report.')
-    parser.add_argument('-i', '--input', type=lambda f: validate_file_extension(f, ['.json', '.yaml', '.yml']), required=True, help='Input JSON or YAML file path (e.g., "data.json" or "data.yaml").')
+    extensions = ['.json', '.yaml', '.yml']
+    extensions += [ext + '.gz' for ext in extensions]
+    parser.add_argument('-i', '--input', type=lambda f: validate_file_extension(f, extensions),
+                        required=True, help='Input JSON or YAML file, optionally gzip-compressed (.gz).')
     parser.add_argument('-o', '--output', type=lambda f: validate_file_extension(f, ['.html']), default='output_plots.html', help='Output HTML file path (default: "output_plots.html")')
     parser.add_argument('-v', '--verbose', action='store_true', help='Increase output verbosity')
 

@@ -37,13 +37,15 @@ features between them, so Jaccard similarity is **25/77 = 0.325**.
 **31/107 = 0.290**. Select **Details** for the counts behind each score.
 
 Try **ORPHA disease profiles** to rank a different reference set against the
-same patient. The external-link icon in a pair comparison opens the disease
+same patient. Desktop uses compact references for both datasets by default.
+Changing the included terms or adding weights rebuilds the reference from the
+original data. The external-link icon in a pair comparison opens the disease
 entry in OMIM or Orphanet. These rankings describe similarity, not a diagnosis.
 
 **To compare diseases with each other**, choose **Cohort comparison** before
-loading the use case. Desktop calculates Hamming distances between all profiles.
-This can take several minutes. Select a point on **MDS** to inspect its nearest
-neighbors in the original matrix.
+loading the use case. With the default settings, Desktop loads the finished
+Hamming matrix and **MDS** plot for either cohort. Select a point to inspect
+its nearest neighbors in the original matrix.
 
 </TabItem>
 <TabItem value="cli" label="CLI">
@@ -53,14 +55,37 @@ There are three different ways to work with these data:
 | Data | Purpose | Where to get it |
 | --- | --- | --- |
 | Source disease cohorts | Run new analyses against OMIM or ORPHA | Bundled under `share/diseases/hpo/`; download instructions below |
-| Precomputed reference hashes | Reuse prepared reference vectors | Desktop bundles these for OMIM and ORPHA; for custom CLI analyses, generate them with `-e omim`, as shown below |
+| Precomputed references | Reuse prepared vectors in either mode | [Bundled OMIM and ORPHA references](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/tree/main/app/data/precomputed) or your own `--export-compact` files |
 | Stored comparison results | Look up scores already calculated for existing records | The [online playground](https://cnag-biomedical-informatics.github.io/sql.js-httpvfs-playground/) queries the published SQLite databases |
 
-The following sections are a **CLI and R walkthrough**, including the commands
-used to generate the illustrated results. Desktop users can run the bundled use
-cases without following these installation or download steps. The bundled data
-and settings may differ from this walkthrough; use the same inputs and settings
-when comparing results.
+## Try the bundled references
+
+From the root of a GitHub checkout, rank the same example patient against
+**OMIM** or **ORPHA**. No separate download or decompression is needed.
+The prefixes below refer to sets of files, not individual JSON files.
+
+```bash
+bin/pheno-ranker --prp app/data/precomputed/omim/omim \
+  -t app/engine/examples/patient.json --include-terms phenotypicFeatures \
+  --sort-by jaccard --max-out 5 -o omim.rank.txt
+
+bin/pheno-ranker --prp app/data/precomputed/orpha/orpha \
+  -t app/engine/examples/patient.json --include-terms phenotypicFeatures \
+  --sort-by jaccard --max-out 5 -o orpha.rank.txt
+```
+
+Both references contain only `phenotypicFeatures`. To compare diseases with
+each other, use the same prefix without `-t`, `--sort-by` or `--max-out`.
+The CLI uses the bundled shared feature counts to write a Hamming or Jaccard
+matrix without comparing every pair of vectors again. An ordinary
+`--export-compact` saves the reference vectors, not these pair counts.
+
+Use the references from the same checkout as the CLI. They are not included
+in CPAN. The [1.09 references](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/tree/1.09/app/data/precomputed)
+use the original format because the 1.09 CLI cannot read compact vectors.
+
+The walkthrough below starts from the original OMIM data and shows how to
+build a reference and analyze the results in R.
 
 ## Data Download
 
@@ -196,21 +221,28 @@ Based on the median, the **Completeness** of the [Phenopackets Corpus](/phenopac
 
 ## Cohort Mode
 
-We begin with a simple calculation in **cohort** mode. In the run, we will also export intermediate files using `--e omim` for later use. From now on, we will focus on `phenotypicFeatures` terms, which we aim to use for patient classification.
-
-Ensure that the `pheno-ranker` directory is set correctly.
+Compare diseases using only `phenotypicFeatures`. The same run saves a
+compact reference with the prefix `omim` for the patient example below.
 
 ```bash
-time ../pheno-ranker/bin/pheno-ranker -r omim.pxf.json.gz --include-terms phenotypicFeatures --max-matrix-records-in-ram 10000 -e omim
+time ../pheno-ranker/bin/pheno-ranker -r omim.pxf.json.gz \
+  --include-terms phenotypicFeatures --max-matrix-records-in-ram 10000 \
+  --export-compact omim
 ```
 
-This calculation takes approximately **1 min 40 sec** (1 core @ Apple M2 Pro). The `--max-matrix-records-in-ram 10000` flag increases efficiency by using RAM, making the process **2x faster**.
+Keep `omim.ref_binary_hash.compact.json` together with the other `omim.*.json`
+files. For QR codes, use [standard export](/usage) instead. The matrix RAM
+limit above lets the CLI reuse symmetric scores at the cost of more memory.
 
 :::tip[Large outputs]
-The default output is a dense `matrix.txt`, which is useful for the included R scripts. If your downstream workflow accepts sparse matrices, use Matrix Market output instead:
+The R example below expects a plain `matrix.txt`. For compressed output,
+use `-o matrix.txt.gz`. Add `--gzip-exports` to the export command to save
+`omim.*.json.gz` files, still reusable with `--prp omim`.
+
+If your downstream workflow accepts sparse matrices, use Matrix Market output instead:
 
 ```bash
-time ../pheno-ranker/bin/pheno-ranker -r omim.pxf.json.gz --include-terms phenotypicFeatures --matrix-format mtx -o omim.mtx -e omim
+time ../pheno-ranker/bin/pheno-ranker --prp omim --matrix-format mtx -o omim.mtx
 ```
 
 Graph exports can also become large. Use `--graph-max-weight` with Hamming distance to keep close pairs, or `--graph-min-weight` with Jaccard to keep highly similar pairs.
@@ -306,13 +338,15 @@ Sorting by **Jaccard** index is recommended, as data **completeness** is below 3
 | 4 | OMIM:618529 | PMID_35344616_A2 | PXF |     53 | False |   39 |  -0.714 |    0.2375690 |   3.4340 |   0.264 |   8.670 |    0.0000000 |     36 |     31 |     14 |    45.16 |    38.89 |
 | 5 | OMIM:616331 | PMID_35344616_A2 | PXF |     84 | False |   64 |   0.872 |    0.8084460 |   4.8008 |   0.238 |   7.759 |    0.0000000 |     73 |     31 |     20 |    64.52 |    27.40 |
 :::
-This process takes **~10 seconds**. For a much faster approach using **precomputed data**, run:
+To repeat the ranking without preparing the disease profiles again, reuse
+the compact reference saved in **Cohort Mode**:
 
 ```bash
 ../pheno-ranker/bin/pheno-ranker -prp omim -t PMID_35344616_A2.json -include-terms phenotypicFeatures -sort-by jaccard -max-out 5
 ```
 
-With **precomputed data**, the calculation takes only **0.5 seconds** while yielding identical results.
+The scores are the same. Here `--include-terms` applies to the patient only:
+the reference terms were fixed at export.
 
 </TabItem>
 </Tabs>
@@ -329,11 +363,10 @@ opens the same playground in your browser (internet access required).
 
 [Go to the Pheno-Ranker Use Cases Playground](https://cnag-biomedical-informatics.github.io/sql.js-httpvfs-playground/).
 
-:::warning[Proof-of-concept]
-The current interface is experimental and intended to demonstrate the workflow.
+Each result links to its OMIM entry. The playground shows scores, not the
+matched HPO terms. To inspect shared and differing terms, run the bundled
+OMIM cohort in Desktop and [select a pair](/cohort#read-the-results).
 
-At this time, we don’t display the matched HPO terms—this feature will be available in a future release. However, each result includes a clickable link to the corresponding OMIM entry, so you can quickly review the detailed information.
-:::
 ## Citation
 
 If you use this information in your research, please cite the following:

@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Cwd qw(abs_path getcwd);
+use Digest::SHA qw(sha256_base64);
 use File::Spec;
 use File::Temp qw(tempdir);
 use FindBin qw($Bin);
@@ -39,6 +40,16 @@ sub run {
     system @command, @args;
     die "Python helper $args[0] failed (status $?)\n" if $?;
 }
+my $csp = decode_json(read_file("$Bin/../src-tauri/tauri.conf.json"))->{app}{security}{csp};
+sub check_summary_script {
+    my ($script) = @_;
+    # Sandboxed blob reports inherit Desktop's script policy. Browsers normalise line endings.
+    $script =~ s/\r\n?/\n/g;
+    my $hash = 'sha256-' . sha256_base64($script) . '=';
+    die "Missing summary script hash '$hash' in Desktop script-src\n"
+      unless $csp =~ /script-src[^;]*'\Q$hash\E'/;
+}
+check_summary_script(read_file("$Bin/../src/report/summaryNavigation.js"));
 my $template = {'phenotypicFeatures.HP:0001250.type.id.HP:0001250'=>1,
                 'phenotypicFeatures.HP:0001263.type.id.HP:0001263'=>1};
 write_file('template.json', encode_json($template));
@@ -65,6 +76,9 @@ for my $format (qw(bff pxf)) {
     run('summary', '-i', "$format.json", '-o', "$format.html");
     my $html = read_file("$format.html");
     die "Incomplete $format summary\n" unless $html =~ /<html/i && $html =~ /Seizure/;
+    my ($script) = $html =~ m{<script>(.*?)</script>}s;
+    die "Missing $format summary script\n" unless defined $script;
+    check_summary_script($script);
 }
 write_file('matrix.txt', "ID\ta\tb\tc\td\na\t1\t.8\t.2\t.1\nb\t.8\t1\t.3\t.2\nc\t.2\t.3\t1\t.9\nd\t.1\t.2\t.9\t1\n");
 for my $method (qw(mds umap)) {

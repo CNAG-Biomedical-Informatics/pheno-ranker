@@ -1,10 +1,14 @@
 # HOW TO RUN
 
-When you run `pheno-ranker` use the flag `--e`. This will export the following files:
+Use `pheno-ranker --export` (not `--export-compact`) to create the QR inputs:
 
 - `export.glob_hash.json`
 - `export.ref_binary_hash.json`
-- ...
+- `export.labels.json` (optional PDF label hints)
+
+With `--export --gzip-exports`, these files end in `.json.gz`. Use them
+directly without unpacking. This file compression is independent of the
+`--no-compress` option for the QR payload.
 
 See also this [link](https://cnag-biomedical-informatics.github.io/pheno-ranker/qr-code-generator/).
 
@@ -18,7 +22,7 @@ Generate QR codes from JSON data.
 options:
   -h, --help            show this help message and exit
   -i INPUT, --input INPUT
-                        Input JSON file path
+                        Reference binary hash (.json or .json.gz)
   -o OUTPUT, --output OUTPUT
                         Output directory for QR codes
   --no-compress         Disable compression of the binary digit string
@@ -42,9 +46,9 @@ options:
   -i INPUT [INPUT ...], --input INPUT [INPUT ...]
                         Input PNG files (e.g., "image1.png image2.png")
   -t TEMPLATE, --template TEMPLATE
-                        JSON template file
+                        Global template (.json or .json.gz)
   -o OUTPUT, --output OUTPUT
-                        Output JSON file
+                        Output JSON file; append .gz for gzip
 ```
 
 Example:
@@ -63,7 +67,7 @@ Convert JSON data to a formatted PDF file.
 
 options:
   -h, --help            show this help message and exit
-  -j JSON, --json JSON  Path to the JSON file.
+  -j JSON, --json JSON  Decoded records (.json or .json.gz).
   -q QR [QR ...], --qr QR [QR ...]
                         Path to the QR code images, use space to separate multiple files.
   -o OUTPUT, --output OUTPUT
@@ -73,7 +77,7 @@ options:
   -l LOGO, --logo LOGO  Custom logo image (default: Pheno-Ranker logo).
   --test                Enable test mode (does not print date to PDF).
   --labels LABELS       Optional export.labels.json[.gz] for missing ontology labels.
-  --template TEMPLATE   Matching global-vector JSON; required with --labels.
+  --template TEMPLATE   Matching export.glob_hash.json[.gz]; required with --labels.
 ```
 
 Example:

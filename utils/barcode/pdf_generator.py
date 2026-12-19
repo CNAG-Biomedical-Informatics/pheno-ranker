@@ -1,6 +1,5 @@
 import os
 import argparse
-import json
 import datetime
 import glob
 import base64
@@ -546,27 +545,26 @@ def json_to_pdf(json_data, qr_code_files, output_dir, data_type, logo_path=None,
 
 def main_generate():
     parser = argparse.ArgumentParser(description='Convert JSON data to a formatted PDF file.')
-    parser.add_argument('-j', '--json', required=True, type=readable_file, help='Path to the JSON file.')
+    parser.add_argument('-j', '--json', required=True, type=readable_file, help='Decoded records (.json or .json.gz).')
     parser.add_argument('-q', '--qr', required=True, nargs='+', help='Path to the QR code images, use space to separate multiple files.')
     parser.add_argument('-o', '--output', default='pdf', help='Output directory for PDF files. Default: pdf')
     parser.add_argument('-t', '--type', required=True, choices=['bff', 'pxf'], help='Type of data processing required.')
     parser.add_argument('-l', '--logo', type=readable_file, help='Custom logo image (default: Pheno-Ranker logo).')
     parser.add_argument('--labels', type=readable_file, help='Optional export.labels.json[.gz] to supplement missing ontology display labels.')
-    parser.add_argument('--template', type=readable_file, help='Matching export.glob_hash.json; required with --labels to resolve binary-vector positions.')
+    parser.add_argument('--template', type=readable_file, help='Matching export.glob_hash.json[.gz]; required with --labels to resolve binary-vector positions.')
     parser.add_argument('--test', action='store_true', help='Enable test mode (does not print date to PDF).')
 
     args = parser.parse_args()
     if bool(args.labels) != bool(args.template):
         parser.error('--labels and --template must be supplied together')
 
-    with open(args.json, 'r', encoding='utf-8') as file:
-        json_data = json.load(file)
+    from qr_code_utils import load_json_file, load_vector_labels
+    json_data = load_json_file(args.json)
     qr_files = expand_files(args.qr, '.png', 'QR')
 
     if not os.path.exists(args.output):
         os.makedirs(args.output)
 
-    from qr_code_utils import load_json_file, load_vector_labels
     template = load_json_file(args.template) if args.template else None
     labels = load_vector_labels(args.labels, template) if args.labels else None
     json_to_pdf(json_data, qr_files, args.output, args.type, args.logo, args.test, labels=labels, template=template)

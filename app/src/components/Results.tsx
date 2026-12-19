@@ -13,6 +13,7 @@ import PdfPreview from './PdfPreview'
 import PlotFrame from './PlotFrame'
 import OutputFiles, {CompactFilePicker} from './OutputFiles'
 import { isAdvancedOutput } from '../outputFiles'
+import summaryNavigation from '../report/summaryNavigation.js?raw'
 import { Download, ArrowRight, FolderOpen } from 'lucide-react'
 
 import {useLimits} from '../limits'
@@ -52,7 +53,10 @@ export default function Results({job, sourceJob, operations = [], onReuse, onSav
     api.download(job.id, artifact.id).then(async blob => {
       if (!current) return
       if (artifact.kind === 'png' || artifact.kind === 'html') {
-        url = URL.createObjectURL(blob)
+        // Only the embedded preview needs local scrolling. Keep the saved HTML unchanged.
+        const summary = job.conversion === 'summary' && artifact.filename === 'summary.html'
+        const content = summary ? new Blob([blob, '<script>', summaryNavigation, '</script>'], {type: 'text/html'}) : blob
+        url = URL.createObjectURL(content)
         setPreview(artifact.kind === 'png' ? {id: previewId, image: url} : {id: previewId, report: url})
       } else {
         const value = await blob.text()

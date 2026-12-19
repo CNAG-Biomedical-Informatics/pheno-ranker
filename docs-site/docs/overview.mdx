@@ -5,39 +5,19 @@ slug: "/overview"
 hide_title: true
 ---
 
-import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-
-<div className="phenoOverviewIntro">
-  <p className="phenoEyebrow">Documentation overview</p>
-  <h2>Compare cohorts or rank reference records against a target.</h2>
-  <p>
-    `Pheno-Ranker` compares structured phenotypic, clinical, and categorical
-    records. This documentation covers Desktop and CLI use, input preparation,
-    interpretation, and downstream analysis.
-  </p>
-  <div className="button-row">
-    <Link className="button button--primary" to="/desktop">Start with Desktop</Link>
-    <Link className="button button--secondary" to="/download-and-installation">CLI installation</Link>
-    <Link className="button button--secondary" to="/user-workflow">Choose a workflow</Link>
-  </div>
-</div>
 
 ## What Pheno-Ranker Does
 
-Pheno-Ranker answers two questions:
+Pheno-Ranker compares phenotypic, clinical and other categorical records. Choose
+the question you want to answer:
 
-- Which records in one or more cohorts are most similar to each other?
-- Which records in a reference cohort are most similar to a target patient or
-  object?
+- **[Cohort comparison](/cohort):** Which records are most similar to each other?
+- **[Patient ranking](/patient):** Which reference records most closely match one target?
 
-The [Desktop App](/desktop) provides interactive analysis and result exploration
-from v1.09. The same engine is available through the `pheno-ranker` CLI for shell
-scripts, R, Python, notebooks, workflow managers, and batch analyses.
-
-It reads [Beacon v2](/bff) and [Phenopackets v2](/pxf) directly. Other
-[clinical standards can be converted to BFF](/clinical-formats), while generic
-JSON, YAML, and CSV-derived categorical datasets use a small configuration.
+[Run the example in Desktop](/desktop#first-analysis) to explore the results
+interactively. For scripts and batch jobs, [install the CLI](/download-and-installation#command-line-interface).
+Both use the same analysis engine.
 
 ## A Small Example
 
@@ -72,12 +52,9 @@ clinical records and reference cohorts.
   <figcaption>Cohort mode compares every unique record pair. Patient mode compares one target with every reference record.</figcaption>
 </figure>
 
-| Workflow | Purpose | Main output |
-| --- | --- | --- |
-| [Cohort mode](/cohort) | Compare all records in one or more cohorts. | `matrix.txt` |
-| [Patient mode](/patient) | Rank reference records against a target. | `rank.txt` |
-| [Clinical formats](/clinical-formats) | Convert supported clinical standards to BFF before comparison. | BFF `individuals.json` |
-| [Generic JSON](/generic-json) | Compare configured categorical records outside BFF/PXF. | `matrix.txt` or `rank.txt` |
+Pheno-Ranker reads [Beacon v2](/bff) and [Phenopackets v2](/pxf) directly.
+For other clinical standards, JSON, YAML or tables, see
+[Choose an Input Format](/other-formats).
 
 <details>
 <summary>How the comparison works</summary>
@@ -98,20 +75,15 @@ the cohort size, number of variables, metric, and output format. See the
 
 ## Next Steps
 
-- [Choose an input format](/other-formats) for native BFF/PXF, converted
-  clinical data, CSV, or generic JSON/YAML.
-- [Start with Desktop](/desktop) or [install and run the CLI](/download-and-installation).
-- Read the [CLI reference](/usage) or follow the visual [User Workflow](/user-workflow).
-- Continue with [Use from R](/use-from-r), [use cases](/phenopackets-corpus), or
-  [companion utilities](/user-workflow#companion-utilities).
+- [Follow the workflow](/user-workflow) from data preparation to interpreting a match.
+- [Explore OMIM and ORPHA](/omim-database) with the bundled example patient.
+- [Run the CLI](/usage) or [use it from R](/use-from-r).
 
 ## Project Status
 
-The documentation follows the current GitHub version; the latest CPAN release
-can differ between releases. Consult the
-[Changes file](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/blob/main/Changes)
-for version-specific updates. The CLI remains supported. From v1.09, the Desktop
-App is the current graphical interface.
+The documentation follows the GitHub version. See
+[Changes](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/blob/main/Changes)
+for differences from the latest CPAN release.
 
 ## Project Links
 

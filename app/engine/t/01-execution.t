@@ -97,6 +97,17 @@ my $cached=finish($jobs->submit({conversion=>'cohort',input=>{files=>{precompute
     options=>{'similarity-metric-cohort'=>'hamming'},output=>{}}));
 is(path($cached->{directory},'matrix.txt')->slurp_raw,path($precomputed_matrix)->slurp_raw,
     'precomputed reference set preserves CLI output');
+my $compact_prefix="$tmp/compact";
+is(system($^X,$cli,'--reference',$ref,'--no-color','--export-compact',$compact_prefix,'--gzip-exports',
+    '--out-file',"$tmp/compact-source.txt"),0,'CLI creates a compact reference set');
+my @compact=map {$jobs->register_file("$compact_prefix.$_.json.gz")}
+    qw(glob_hash ref_hash ref_binary_hash.compact coverage_stats);
+my $compact_job=finish($jobs->submit({conversion=>'cohort',input=>{files=>{precomputed=>[map {$_->{id}} @compact]}},
+    options=>{projection=>'none',export=>JSON::XS::true},output=>{}}));
+is(path($compact_job->{directory},'matrix.txt')->slurp_raw,path($precomputed_matrix)->slurp_raw,
+    'user-selected compact reference gives the standard matrix');
+is(path($compact_job->{directory},'export.ref_binary_hash.json')->slurp_raw,
+    path("$precomputed_prefix.ref_binary_hash.json")->slurp_raw,'Desktop restores standard QR input');
 my $mixed=$jobs->submit({conversion=>'cohort',input=>{files=>{reference=>[$grant->{id}],precomputed=>[map {$_->{id}} @precomputed]}},options=>{},output=>{}});
 my $mixed_deadline=time+20;
 while ($jobs->status($mixed->{id})->{status} =~ /^(queued|running)$/) {die 'timeout' if time>$mixed_deadline; $jobs->poll; sleep .03}

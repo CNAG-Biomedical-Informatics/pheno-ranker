@@ -50,7 +50,7 @@ export default function App() {
   const [operation, setOperation] = useState('cohort')
   const [files, setFiles] = useState<Record<string, FileHandle[]>>({})
   const [inputSource, setInputSource] = useState<InputSourceKind>('examples')
-  const [useCase, setUseCase] = useState<UseCaseId | 'store'>('omim')
+  const [useCase, setUseCase] = useState<UseCaseId | 'store'>('orpha')
   const [setupRevision, setSetupRevision] = useState(0)
   const [options, setOptions] = useState<Record<string, unknown>>({})
   const [runs, setRuns] = useState<Job[]>([])
@@ -406,7 +406,8 @@ export default function App() {
   const saveOutput = (artifact: OutputFile) => perform(async () => {
     if (run) await invoke('save_output', {job: run.id, artifact: artifact.id, filename: artifact.filename})
   })
-  const outputPreview = run && <Results key={run.id} operations={catalog} onCreated={openCreatedRun} job={run} sourceJob={runs.find(item => item.id === run.options['source-run'])} onOpenFolder={() => perform(() => revealRun(run.id))} onReuse={async artifact => {setHandoff(artifact)}} onSave={saveOutput}/>
+  const openOutputFolder = run?.directory ? () => perform(() => revealRun(run.id)) : undefined
+  const outputPreview = run && <Results key={run.id} operations={catalog} onCreated={openCreatedRun} job={run} sourceJob={runs.find(item => item.id === run.options['source-run'])} onOpenFolder={openOutputFolder} onReuse={async artifact => {setHandoff(artifact)}} onSave={saveOutput}/>
   return <ExplorationContext.Provider value={exploration}><LimitsContext.Provider value={outputDefaults?.limits || defaultLimits}><div className="desktop-shell">
     <div className="desktop-toolbar" role="toolbar" aria-label="Workspace actions">
       <strong className="brand"><img src={logo} alt="" width="30" height="32"/>Pheno-Ranker</strong>
@@ -509,31 +510,41 @@ export default function App() {
                 {outputLocation}
               </details>
             </section> : <div className="ranker-setup-grid">
-              <section className="conversion-card"><h2>Input files</h2>{renderInputs(spec.input.files)}</section>
-              <section className="conversion-card"><h2>Run settings</h2>
-                <ConversionOptions embedded={operation === 'pdf'} definitions={spec.options} values={options} onChange={value => {setOptions(value); setDirty(true)}}/>
+              <section className="conversion-card"><h2>Input files</h2>{renderInputs(spec.input.files)}
+                {operation === 'summary' && <div className="example-inputs" role="group" aria-label="Load example">
+                  <span>Load example</span>
+                  {['bff', 'pxf'].map(format => <button key={format} disabled={busy || !!editor}
+                    onClick={() => void perform(async () => updateFiles(await api.example('summary-' + format)))}>
+                    <FlaskConical/>{format === 'bff' ? 'BFF (36 records)' : 'PXF (100 records)'}
+                  </button>)}
+                </div>}
+              </section>
+              <section className="conversion-card">
+                {operation !== 'summary' && <>
+                  <h2>Run settings</h2>
+                  <ConversionOptions embedded={operation === 'pdf'} definitions={spec.options} values={options} onChange={value => {setOptions(value); setDirty(true)}}/>
+                </>}
                 {outputLocation}
               </section>
             </div>}
           </section>}
           {tab === 'results' && (run ? <section className="output-pane">
             <div className="pane-heading"><h1>{label(run)}{run.status === 'completed' && ' results'}</h1>
-              {run.directory && <button onClick={() => void perform(() => revealRun(run.id))}><FolderOpen/>Open output folder</button>}
+              {openOutputFolder && run.conversion !== 'qr-encode' && <button onClick={openOutputFolder}><FolderOpen/>Open output folder</button>}
             </div>
             {run.message && <pre role="alert">{run.message}</pre>}
             <RunDetails job={run} onShowResults={() => {resultsPanel.current?.scrollIntoView({block: 'start'}); resultsPanel.current?.focus({preventScroll: true})}}/>
             <div className="follow-ups">
-            {run.status === 'completed' && <div className="result-actions" aria-label="Follow-up actions">
+            {run.status === 'completed' && run.conversion !== 'qr-encode' && <div className="result-actions" aria-label="Follow-up actions">
               {comparable(run) && <ExportReport key={run.id} job={run} runs={runs} spec={catalog.find(item => item.id === run.conversion)}/>}
-              {runActions(run).filter(() => run.conversion !== 'qr-encode').map(action => <button key={action.operation} className={['csv', 'simulate', 'subcohort'].includes(run.conversion) && action.operation === 'cohort' ? 'primary' : undefined} disabled={busy || !!editor || !catalog.some(item => item.id === action.operation && item.available)} onClick={() => void perform(() => prepareAction(run, action))}>
+              {runActions(run).map(action => <button key={action.operation} className={['csv', 'simulate', 'subcohort'].includes(run.conversion) && action.operation === 'cohort' ? 'primary' : undefined} disabled={busy || !!editor || !catalog.some(item => item.id === action.operation && item.available)} onClick={() => void perform(() => prepareAction(run, action))}>
                 {action.operation === 'pdf' ? <FileText/> : action.operation === 'qr-encode' ? <QrCode/> : <Play/>}{action.label}
               </button>)}
-              {run.conversion === 'qr-encode' && !runActions(run).length && <p className="muted">For PDF reports, encode with the matching global hash, or use Tools to decode the QR images first.</p>}
             </div>}
             <RunProjections key={`projections:${run.id}`} job={run} runs={runs} onSelect={id => setSelected(id)} onCreated={openCreatedRun}/>
             </div>
             {run.status === 'completed' && <div ref={resultsPanel} tabIndex={-1} aria-label="Run outputs">{run.conversion === 'qr-encode'
-              ? <QrResults key={run.id} job={run} onSave={saveOutput} disabled={busy || !!editor} pdfAvailable={catalog.some(item => item.id === 'pdf' && item.available)} onPrepare={action => prepareAction(run, action)}>{outputPreview}</QrResults>
+              ? <QrResults key={run.id} job={run} onOpenFolder={openOutputFolder} onSave={saveOutput} disabled={busy || !!editor} pdfAvailable={catalog.some(item => item.id === 'pdf' && item.available)} onPrepare={action => prepareAction(run, action)}>{outputPreview}</QrResults>
               : outputPreview}</div>}
           </section> : <section className="empty-state"><h1>No run selected</h1><p>Load an example or select your input files, then run an analysis.</p></section>)}
           {tab === 'settings' && <section className="settings-pane">

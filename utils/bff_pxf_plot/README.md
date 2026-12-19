@@ -8,24 +8,20 @@ Process BFF/PXF (JSON or YAML) data and generate a self-contained HTML report.
 options:
   -h, --help            show this help message and exit
   -i INPUT, --input INPUT
-                        Input JSON or YAML file path (e.g., "data.json" or "data.yaml").
+                        Input JSON or YAML file, optionally gzip-compressed (.gz).
   -o OUTPUT, --output OUTPUT
                         Output HTML file path (default: "output_plots.html")
   -v, --verbose         Increase output verbosity
 
 ```
 
-Example:
+Try the included [BFF example (36 records)](../../t/data/individuals.json) or
+[PXF example (100 records)](../../t/data/pxf_random_100.json) from the repository root:
 
 ```bash
-./bff-pxf-plot -i individuals.json
-```
-
-Generate a portable HTML report that can be opened locally or embedded in an
-application:
-
-```bash
-./bff-pxf-plot -i individuals.json -o individuals-report.html
+utils/bff_pxf_plot/bff-pxf-plot -i t/data/individuals.json -o bff-summary.html
+utils/bff_pxf_plot/bff-pxf-plot -i t/data/pxf_random_100.json -o pxf-summary.html
+utils/bff_pxf_plot/bff-pxf-plot -i share/diseases/hpo/orpha.pxf.json.gz -o orpha-summary.html
 ```
 
 Open the HTML file in a browser. It contains vector charts, tables and local

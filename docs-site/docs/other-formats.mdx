@@ -4,60 +4,30 @@ slug: "/other-formats"
 ---
 
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import Link from '@docusaurus/Link';
 
-:::tip[Choose the shortest path]
-`Pheno-Ranker` reads BFF and PXF directly. Convert other clinical standards to
-BFF with **Convert-Pheno**. For non-clinical categorical data, use the generic
-JSON/YAML or CSV workflows.
-:::
 <div className="phenoFormatGrid">
   <Link className="phenoFormatCard" to="/bff">
-    <span className="phenoCardLabel">GA4GH native</span>
-    <h3>BFF</h3>
-    <p>Beacon v2 <code>individuals.json</code>; no custom configuration required.</p>
+    <h3>Beacon v2 (BFF)</h3>
+    <p>Load <code>individuals.json</code> directly. No configuration file is needed.</p>
   </Link>
   <Link className="phenoFormatCard" to="/pxf">
-    <span className="phenoCardLabel">GA4GH native</span>
-    <h3>PXF</h3>
-    <p>Phenopackets v2 records; no custom configuration required.</p>
-  </Link>
-  <Link className="phenoFormatCard" to="/clinical-formats">
-    <span className="phenoCardLabel">Clinical harmonization</span>
-    <h3>Convert to BFF</h3>
-    <p>Prepare OMOP, openEHR, FHIR, REDCap, or CDISC data with Convert-Pheno.</p>
-  </Link>
-  <Link className="phenoFormatCard" to="/csv-import">
-    <span className="phenoCardLabel">Beyond GA4GH</span>
-    <h3>CSV</h3>
-    <p>Converted to JSON plus configuration with <code>csv2pheno-ranker</code>.</p>
+    <h3>Phenopackets (PXF)</h3>
+    <p>Load Phenopackets v2 in JSON or YAML directly. No configuration file is needed.</p>
   </Link>
   <Link className="phenoFormatCard" to="/generic-json">
-    <span className="phenoCardLabel">Beyond GA4GH</span>
-    <h3>Generic JSON/YAML</h3>
-    <p>Custom categorical records described by a configuration file.</p>
+    <h3>Generic JSON or YAML</h3>
+    <p>Specify the record identifier and the fields to compare in a configuration file.</p>
+  </Link>
+  <Link className="phenoFormatCard" to="/clinical-formats">
+    <h3>Other clinical formats</h3>
+    <p>Convert OMOP-CDM, openEHR, FHIR R4, REDCap or CDISC to BFF with Convert-Pheno.</p>
+  </Link>
+  <Link className="phenoFormatCard" to="/csv-import">
+    <h3>CSV or TSV</h3>
+    <p>Convert a table to JSON and generate its configuration in one step.</p>
   </Link>
 </div>
 
-<Tabs>
-<TabItem value="clinical" label="Clinical standards">
-
-For OMOP-CDM, openEHR, FHIR R4, REDCap, and CDISC data, use [Convert-Pheno](/clinical-formats) to produce BFF `individuals.json`, then run Pheno-Ranker with its built-in BFF handling.
-
-</TabItem>
-<TabItem value="yaml-json" label="YAML / JSON">
-
-Use this path for an array of categorical JSON or YAML records that does not
-follow BFF or PXF. A small configuration identifies the record ID and the fields
-to compare. Nested arrays are handled automatically. Follow the
-[MoviePackets tutorial](/generic-json#moviepackets) for a complete example.
-
-</TabItem>
-<TabItem value="csv" label="CSV">
-
-We developed a utility that converts `CSV` files to `JSON` and automatically creates the **configuration file** needed. See an example on how to use it [here](/csv-import).
-
-</TabItem>
-</Tabs>
+For an example using categorical data outside healthcare, try the
+[MoviePackets tutorial](/generic-json#moviepackets).

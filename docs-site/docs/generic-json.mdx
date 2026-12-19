@@ -17,35 +17,12 @@ export const MoviePacketsLogo = () => (
   />
 );
 
-<details>
-<summary>Google Colab notebook</summary>
-
-Try out `Pheno-Ranker` using our [Google Colab](https://colab.research.google.com/drive/1n3Etu4fnwuDWNveSMb1SzuN50O2a05Rg#scrollTo=8tbJ0f5-hJAB) notebook. You can view it without signing in, but running the code requires a Google account.
-
-<a target="_blank" href="https://colab.research.google.com/drive/1n3Etu4fnwuDWNveSMb1SzuN50O2a05Rg#scrollTo=8tbJ0f5-hJAB">
-  <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-</a>
-
-We also have a local copy of the notebook that can be downloaded from the [repo](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/blob/main/nb/convert_pheno_cli_tutorial.ipynb).
-
-</details>
-<div className="phenoFormatSummary" aria-label="At a glance">
-  <div><span>Role</span><strong>Config-driven input</strong></div>
-  <div><span>Accepted input</span><strong>Generic JSON/YAML records</strong></div>
-  <div><span>Configuration</span><strong>User-provided YAML/JSON</strong></div>
-  <div><span>Best for</span><strong>Custom categorical data models</strong></div>
-</div>
-
-:::warning[About this tutorial]
-This tutorial deliberately uses generic JSON data (i.e., movies) to illustrate the capabilities of `Pheno-Ranker`, as starting with familiar examples can help you better grasp its usage.
-
-Once you are comfortable with the concepts using movie data, you will find it easier to apply `Pheno-Ranker` to real GA4GH standards. For specific examples, please refer to the [cohort](/cohort) and [patient](/patient) pages in this documentation.
-:::
+For categorical records outside [BFF](/bff) and [Phenopackets](/pxf), supply
+a JSON or YAML configuration that identifies the record ID and the fields to
+compare. The [MoviePackets tutorial](#moviepackets) shows how to compare films
+by genre, release year and other attributes.
 
 ## Run This Format
-
-Generic JSON/YAML requires a configuration that identifies each record and the
-fields to compare. The MoviePackets tutorial below creates both files.
 
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">
@@ -72,27 +49,23 @@ For patient mode:
 pheno-ranker -r records.json -t target.json --config config.yaml
 ```
 
-Continue with the full [CLI Reference](/usage) for additional options.
+See the [CLI Reference](/usage) for more options. To try the CLI without a
+local installation, open the [Google Colab tutorial](https://colab.research.google.com/drive/1n3Etu4fnwuDWNveSMb1SzuN50O2a05Rg)
+or download the [repository notebook](https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/blob/main/nb/pheno_ranker_cli_tutorial.ipynb).
 
 </TabItem>
 </Tabs>
 
-### MoviePackets
-
-For this tutorial, we will use **MoviePackets** to show how `Pheno-Ranker` can work with generic `JSON` files.
+## MoviePackets
 
 <figure>
   <MoviePacketsLogo />
-  <figcaption>MoviePackets is the invented generic JSON format used in this tutorial.</figcaption>
+  <figcaption>Each MoviePacket describes one film in a catalog of 25 movies.</figcaption>
 </figure>
 
-<details>
-<summary>What is a MoviePacket file?</summary>
-
-A MoviePacket is an invented data exchange format :smile: designed for movies. In this tutorial it plays the same role that Phenotype Exchange Format ([PXF](/pxf)) plays for pheno-clinical data: it is simply the input data model. Since it is generic JSON, its `Pheno-Ranker` configuration uses `format: JSON`.
-
-</details>
-Imagine you have a catalog of 25 movies described in `JSON` format. Each movie is one record, and each record has several properties, such as `title`, `genre`, `year`, `country`, and `rating`. In `Pheno-Ranker` documentation, these selectable properties are often called `terms`.
+MoviePackets is a fictional data format for this tutorial. Use `format: JSON`
+in the configuration. Properties such as `title`, `genre`, `year`, `country` and
+`rating` are the **terms** you can select for comparison.
 
 <details>
 <summary>See JSON</summary>

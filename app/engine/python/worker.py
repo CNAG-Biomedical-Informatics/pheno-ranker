@@ -1,6 +1,7 @@
 """Desktop dispatcher; utility implementations remain in utils/."""
 import argparse
 import csv
+import gzip
 import json
 import multiprocessing
 import os
@@ -19,7 +20,8 @@ def load_distances(matrix_path, metric, limit=MDS_LIMIT):
     import numpy as np
     if metric not in ("hamming", "jaccard"):
         raise ValueError("Unsupported matrix metric")
-    with open(matrix_path, encoding="utf-8", newline="") as handle:
+    opener = gzip.open if str(matrix_path).lower().endswith('.gz') else open
+    with opener(matrix_path, "rt", encoding="utf-8", newline="") as handle:
         reader = csv.reader(handle, delimiter="\t")
         header = next(reader, [])
         count = len(header) - 1
@@ -303,7 +305,7 @@ def main():
         from qr_code_utils import load_json_file, load_vector_labels
         template = load_json_file(args.template) if args.template else None
         labels = load_vector_labels(args.labels, template) if args.labels else None
-        records = json.loads(Path(args.json).read_text(encoding="utf-8"))
+        records = load_json_file(args.json)
         selected_images = pdf_generator.expand_files(args.qr, ".png", "QR")
         records = selected_report_records(records, selected_images)
         images = report_images(records, selected_images)

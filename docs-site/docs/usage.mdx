@@ -49,6 +49,22 @@ Select the ranking metric:
 pheno-ranker -r individuals.json -t patient.json --sort-by jaccard
 ```
 
+### Gzip output
+
+Append `.gz` to the **output filename** to compress a matrix or ranking.
+Use **`--gzip-exports`** with `--export` or `--export-compact` to compress
+the JSON files separately. Both options are off by default.
+
+```bash
+pheno-ranker -r individuals.json -o matrix.txt.gz --export cohort --gzip-exports
+pheno-ranker --prp cohort -t patient.json -o rank.txt.gz
+```
+
+`--prp` finds the `cohort.*.json.gz` files automatically. Use a different
+prefix if you also want plain JSON files. Dense matrices are compressed row
+by row. For `--matrix-format mtx -o matrix.mtx.gz`, allow temporary disk
+space for the uncompressed matrix while the entry count is finalized.
+
 ### Generic JSON Mode
 
 Use a custom configuration to compare categorical records beyond BFF/PXF:
@@ -81,6 +97,32 @@ feature keys to display labels. The four existing reference files are unchanged.
 without it; alignment falls back to identifiers for unavailable labels.
 Labels affect display only, not similarity scores or binary vectors.
 
+**Compact references**
+
+Use `--export-compact` instead of `--export` when you want to reuse an
+unweighted reference without storing the long strings of zeros and ones.
+This works in cohort and patient mode. Only the reference is cached.
+
+```bash
+pheno-ranker -r individuals.json --export-compact cohort
+pheno-ranker --prp cohort -t patient.json
+```
+
+Keep the five files together: `cohort.ref_binary_hash.compact.json`,
+`cohort.glob_hash.json`, `cohort.ref_hash.json`, `cohort.coverage_stats.json`
+and `cohort.labels.json`. Use the same configuration and term selection
+when ranking a patient. See the [OMIM and ORPHA examples](/omim-database).
+
+For **QR codes**, request a standard export under a different prefix:
+
+```bash
+pheno-ranker --prp cohort -t patient.json --export qr
+```
+
+Use `qr.ref_binary_hash.json` and `qr.glob_hash.json` with the QR tools.
+For custom weights or a sampled subset of variables, use `--export` from
+the original data, not `--export-compact`.
+
 **Graph export**
 
 Write a Cytoscape-compatible graph directly from cohort comparisons:
@@ -112,6 +154,7 @@ pheno-ranker -r individuals.json --cytoscape-json graph.json --graph-stats graph
 | `rank.txt` | Patient mode | Ranked matches against the target patient or object. |
 | `alignment*` | `--align` in patient mode | Variable-level reference-target alignment details. |
 | `export.*.json` | `--export` | Intermediate hashes, binary vectors, and coverage statistics. |
+| `PREFIX.ref_binary_hash.compact.json` | `--export-compact PREFIX` | Packed vectors for reuse with the other reference files, not direct QR input. |
 | `graph.json` | `--cytoscape-json` | Cytoscape-compatible graph for network analysis. |
 | `graph_stats.txt` | `--graph-stats` | Summary statistics for graph output. |
 | `matrix.mtx` | `--matrix-format mtx` | Optional sparse Matrix Market output for large matrix workflows. |
@@ -122,7 +165,7 @@ pheno-ranker -r individuals.json --cytoscape-json graph.json --graph-stats graph
 | -- | -- |
 | <code>{"-r, --reference <file>"}</code> | Reference JSON/YAML BFF/PXF file, supports `.gz`. |
 | <code>{"-t, --target <file>"}</code> | Target patient/object file for patient mode, supports `.gz`. |
-| <code>{"-o, --out-file <file>"}</code> | Output file path. Defaults to `matrix.txt` or `rank.txt`. |
+| <code>{"-o, --out-file <file>"}</code> | Output path. Defaults to `matrix.txt` or `rank.txt`. Append `.gz` for gzip. |
 | <code>{"--config <file>"}</code> | YAML configuration file. |
 | <code>{"--include-terms <terms>"}</code> | Include selected BFF/PXF terms or configured JSON fields. |
 | <code>{"--exclude-terms <terms>"}</code> | Exclude selected BFF/PXF terms or configured JSON fields. |
@@ -136,6 +179,8 @@ pheno-ranker -r individuals.json --cytoscape-json graph.json --graph-stats graph
 | <code>{"--graph-max-weight <number>"}</code> | Keep graph edges with weight less than or equal to this value. |
 | `--graph-stats [file]` | Write graph summary statistics. |
 | `--export [prefix]` | Export intermediate JSON files. |
+| `--export-compact PREFIX` | Save an unweighted reference with compact vectors for reuse with `--prp`. |
+| `--gzip-exports` | Write the JSON files from either export option as `.json.gz`. |
 | `--align [prefix]` | Write alignment files. |
 | `--precomputed-ref-prefix [prefix]` | Use precomputed reference-cohort data. |
 

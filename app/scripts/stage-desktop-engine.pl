@@ -151,7 +151,7 @@ copy( File::Spec->catfile( $root, 'LICENSE' ),
 
 # Only synthetic inputs needed by the in-app examples are packaged.
 make_path( File::Spec->catdir( $destination, 't', 'data' ) );
-for my $fixture (qw(individuals.json patient.json example.csv)) {
+for my $fixture (qw(individuals.json patient.json example.csv pxf_random_100.json)) {
     copy( File::Spec->catfile( $root, 't', 'data', $fixture ),
         File::Spec->catfile( $destination, 't', 'data', $fixture ) )
       or die "Cannot copy example <$fixture>: $!\n";

@@ -7,29 +7,17 @@ slug: "/patient"
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-_Patient mode_ ranks records in a reference cohort against a target patient or object. It uses the same flattened variables and binary-vector representation as cohort mode, but the output is a ranked table instead of an all-vs-all matrix.
-
-Use patient mode when you want to find the closest matches to a patient profile, inspect which variables overlap, or assess match significance with Z-scores and p-values.
-
-<div className="phenoFormatSummary" aria-label="At a glance">
-  <div><span>Compares</span><strong>Target against reference records</strong></div>
-  <div><span>Inputs</span><strong>Reference cohort(s) and one target</strong></div>
-  <div><span>Main output</span><strong><code>rank.txt</code></strong></div>
-  <div><span>Best for</span><strong>Closest matches and alignment review</strong></div>
-</div>
+Patient mode ranks the records in one or more reference cohorts by their
+similarity to a single target. To compare all pairs instead, use
+[Cohort Mode](/cohort).
 
 ## What You Get
 
-- `rank.txt`: ranked matches between the target and the reference cohort.
-- Variable-level alignments for inspecting shared and differing terms when alignment output is enabled.
-- Intermediate hashes, vectors, labels, and coverage statistics when intermediate export is enabled.
-- Hamming distance, Jaccard similarity, Z-scores, p-values, and overlap statistics for each match.
-
-For all-vs-all comparison instead, see [Cohort Mode](/cohort).
+The ranking (`rank.txt`) reports Hamming distance, Jaccard similarity, overlap,
+Z-scores and p-values for each match. Enable alignments to see which terms the
+records share and which differ.
 
 ## Usage
-
-Both interfaces calculate the same metrics for the same inputs and settings.
 
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">

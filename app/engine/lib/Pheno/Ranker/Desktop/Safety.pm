@@ -27,7 +27,7 @@ sub assess {
     else {
         my @entries=@{$files->{reference} || []};
         my $cached=!@entries;
-        @entries=grep {$_->{filename} =~ /\.ref_binary_hash\.json\z/} @{$files->{precomputed} || []} if $cached;
+        @entries=grep {$_->{filename} =~ /\.ref_binary_hash(?:\.compact)?\.json\z/} @{$files->{precomputed} || []} if $cached;
         $count=undef unless @entries;
         my $budget=8*1024*1024;
         for my $entry (@entries) {
@@ -46,6 +46,9 @@ sub assess {
                 next;
             }
             my $data=eval {decode_json($bytes)};
+            if ($cached && $entry->{filename} =~ /\.compact\.json\z/ && ref($data) eq 'HASH') {
+                $data=$data->{vectors};
+            }
             if ($cached && ref($data) eq 'HASH') { $count+=keys %$data }
             elsif (!$cached && ref($data) eq 'ARRAY') { $count+=@$data }
             else { $count=undef }

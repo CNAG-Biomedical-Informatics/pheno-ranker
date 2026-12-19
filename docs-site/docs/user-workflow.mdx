@@ -5,62 +5,29 @@ slug: "/user-workflow"
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-The typical `Pheno-Ranker` workflow has four stages: prepare input data, run a comparison, inspect or visualize the outputs, and optionally use companion utilities. Start with your data format, choose the comparison mode, then follow the output to the analysis or utility page that matches your task.
+To try the workflow without preparing files, [run a bundled example in Desktop](/desktop#first-analysis).
 
-These stages apply to both [Desktop](/desktop) and the [CLI](/usage). Desktop
-provides input selection and result viewers; the CLI exposes the same analysis
-engine for terminal and scripted workflows.
-
-<div className="phenoWorkflow" aria-label="Pheno-Ranker toolkit user workflow">
-  <div className="phenoWorkflowStep">
-    <span>01</span>
-    <h3>Prepare data</h3>
-    <p>Start from <a href="/pheno-ranker/bff">BFF</a> or <a href="/pheno-ranker/pxf">PXF</a>, <a href="/pheno-ranker/clinical-formats">convert another clinical standard to BFF</a>, configure generic <a href="/pheno-ranker/generic-json">JSON/YAML</a>, or prepare arbitrary tabular data with <a href="/pheno-ranker/csv-import">csv2pheno-ranker</a>.</p>
-    <div className="phenoWorkflowChips">
-      <a href="/pheno-ranker/bff">BFF</a>
-      <a href="/pheno-ranker/pxf">PXF</a>
-      <a href="/pheno-ranker/clinical-formats">Clinical conversion</a>
-      <a href="/pheno-ranker/generic-json">Generic JSON</a>
-      <a href="/pheno-ranker/csv-import">CSV</a>
-    </div>
-  </div>
-  <div className="phenoWorkflowArrow" aria-hidden="true">→</div>
-  <div className="phenoWorkflowStep">
-    <span>02</span>
-    <h3>Compare records</h3>
-    <p>Select <a href="/pheno-ranker/cohort">cohort mode</a> for all-vs-all comparisons or <a href="/pheno-ranker/patient">patient mode</a> to rank matches against a target patient. In Desktop, choose the mode in Setup; from the CLI, supplying a target selects patient mode.</p>
-    <div className="phenoWorkflowChips">
-      <a href="/pheno-ranker/cohort">Cohort mode</a>
-      <a href="/pheno-ranker/patient">Patient mode</a>
-    </div>
-  </div>
-  <div className="phenoWorkflowArrow" aria-hidden="true">→</div>
-  <div className="phenoWorkflowStep">
-    <span>03</span>
-    <h3>Analyze outputs</h3>
-    <p>Explore <a href="/pheno-ranker/patient">rankings</a>, pair comparisons, and <a href="/pheno-ranker/cohort">cohort plots</a> in Desktop, or open the saved outputs in R and other analysis tools.</p>
-    <div className="phenoWorkflowChips">
-      <a href="/pheno-ranker/cohort">Matrices and graphs</a>
-      <a href="/pheno-ranker/patient">Ranking statistics</a>
-      <a href="/pheno-ranker/use-from-r">Use from R</a>
-      <a href="/pheno-ranker/faq">Plotting examples</a>
-    </div>
-  </div>
-  <div className="phenoWorkflowArrow" aria-hidden="true">→</div>
-  <div className="phenoWorkflowStep">
-    <span>04</span>
-    <h3>Use utilities</h3>
-    <p>Use the Desktop <strong>Tools</strong> menu or the companion CLI utilities to <a href="/pheno-ranker/bff-pxf-simulator">simulate data</a>, <a href="/pheno-ranker/csv-import">import CSV files</a>, <a href="/pheno-ranker/bff-pxf-plot">plot BFF/PXF summaries</a>, or <a href="/pheno-ranker/qr-code-generator">encode vectors as QR codes</a>.</p>
-    <div className="phenoWorkflowChips">
-      <a href="/pheno-ranker/csv-import">CSV import</a>
-      <a href="/pheno-ranker/bff-pxf-simulator">BFF/PXF simulator</a>
-      <a href="/pheno-ranker/bff-pxf-plot">BFF/PXF plot</a>
-      <a href="/pheno-ranker/qr-code-generator">QR code generator</a>
-    </div>
-  </div>
-</div>
+1. **Prepare the records.** Load [BFF](/bff) or [Phenopackets](/pxf) directly.
+   For [other clinical formats](/clinical-formats), convert to BFF first.
+   For [generic JSON or YAML](/generic-json), supply a configuration file.
+2. **Choose the comparison.** Select [Cohort comparison](/cohort) to compare
+   all pairs, or [Patient ranking](/patient) to match one target against the
+   reference records. In the [CLI](/usage), adding `-t target.json` selects
+   patient mode.
+3. **Run the analysis.** In Desktop, select **Run analysis**, then open the
+   completed run in the sidebar. Both interfaces save a matrix
+   (`matrix.txt`) or a ranking (`rank.txt`) by default.
+4. **Inspect a match.** Select a heatmap cell or a ranked reference ID to
+   compare the terms the two records share and those that differ. For further
+   analysis, [open the saved results in R](/use-from-r) or try the
+   [plotting examples](/faq).
 
 ## Companion Utilities
+
+The Desktop **Tools** menu and the standalone utilities let you
+[import CSV or TSV tables](/csv-import), [simulate records](/bff-pxf-simulator),
+[summarize BFF or PXF data](/bff-pxf-plot), or
+[encode exported vectors as QR codes](/qr-code-generator).
 
 <figure>
   <picture>

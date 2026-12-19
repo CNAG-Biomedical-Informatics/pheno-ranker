@@ -34,10 +34,15 @@ sub example_files {
         $files->{target} = catfile(root(),'app','engine','examples','patient.json') if $operation eq 'patient';
         return $files;
     }
-    die "Unknown example\n" unless $mode eq 'patient' || $mode eq 'cohort' || $mode eq 'csv';
-    my %paths = $mode eq 'csv' ? (source => 'example.csv') : (reference => 'individuals.json');
-    $paths{target} = 'patient.json' if $mode eq 'patient';
-    return {map {$_ => catfile(root(),'t','data',$paths{$_})} keys %paths};
+    my %examples = (
+        patient       => {reference => 'individuals.json', target => 'patient.json'},
+        cohort        => {reference => 'individuals.json'},
+        csv           => {source => 'example.csv'},
+        'summary-bff' => {source => 'individuals.json'},
+        'summary-pxf' => {source => 'pxf_random_100.json'},
+    );
+    my $paths = $examples{$mode} or die "Unknown example\n";
+    return {map {$_ => catfile(root(),'t','data',$paths->{$_})} keys %$paths};
 }
 sub option { my ($name, $label, $kind, %more) = @_; +{name=>$name,label=>$label,kind=>$kind,%more} }
 sub file_role { my ($name,$label,$required,$multiple,$accept)=@_; +{name=>$name,label=>$label,required=>$required ? JSON::XS::true : JSON::XS::false,multiple=>$multiple ? JSON::XS::true : JSON::XS::false,accept=>$accept || ['.json','.yaml','.yml','.gz']} }
@@ -63,7 +68,7 @@ sub catalog {
     );
     my @input = (
         file_role('reference','Reference cohorts',0,1),
-        file_role('precomputed','Precomputed reference files',0,1,['.json']),
+        file_role('precomputed','Precomputed reference files',0,1,['.json','.gz']),
         file_role('config','Configuration',0,0),
         file_role('weights','Weights',0,0),
     );
@@ -93,7 +98,7 @@ sub catalog {
         {id=>'qr-encode',label=>'Encode QR codes',description=>'Encode reference profiles. A matching global hash also prepares records for PDF reports.',files=>[file_role('source','Exported reference binary hash',1,0),file_role('template','Matching global hash (optional, enables PDF reports)',0,0),file_role('labels','Matching label sidecar (optional, for PDF hints)',0,0)],options=>[
             option('no-compress','Disable compression','boolean'),option('qr-version','Minimum QR version','integer',minimum=>1,maximum=>40,default=>1)]},
         {id=>'qr-decode',label=>'Decode QR codes',description=>'Decode QR profiles using their matching global hash.',files=>[file_role('source','QR images',1,1,['.png']),file_role('template','Global hash / template',1,0)],options=>[option('generate-csv','Also generate CSV','boolean')]},
-        {id=>'pdf',label=>'PDF reports',description=>'Create reports from decoded QR records and their matching QR images.',files=>[file_role('source','JSON from QR decoding',1,0,['.json']),file_role('qr','Matching QR images',1,1,['.png']),file_role('template','Matching global hash (required with labels)',0,0),file_role('labels','Matching label sidecar (optional PDF hints)',0,0),file_role('logo','Optional logo',0,0,['.png','.jpg'])],options=>[
+        {id=>'pdf',label=>'PDF reports',description=>'Create reports from decoded QR records and their matching QR images.',files=>[file_role('source','JSON from QR decoding',1,0,['.json','.gz']),file_role('qr','Matching QR images',1,1,['.png']),file_role('template','Matching global hash (required with labels)',0,0),file_role('labels','Matching label sidecar (optional PDF hints)',0,0),file_role('logo','Optional logo',0,0,['.png','.jpg'])],options=>[
             option('type','Format','select',values=>[qw(bff pxf)],default=>'bff'),
             option('label-hints','Include label hints in PDF','boolean',default=>JSON::XS::true,description=>'Uses the matching template and labels when supplied. Source JSON is unchanged.')]},
     );
@@ -116,8 +121,11 @@ sub _precomputed_prefix {
     die "Select all four precomputed reference files\n" unless @$entries == 4;
     my (%kinds,$prefix);
     for my $entry (@$entries) {
-        my ($candidate,$kind)=$entry->{path}=~m{\A(.*)\.(glob_hash|ref_hash|ref_binary_hash|coverage_stats)\.json\z};
+        my ($candidate,$kind)=$entry->{path}=~m{\A(.*)\.(glob_hash|ref_hash|ref_binary_hash(?:\.compact)?|coverage_stats)\.json(?:\.gz)?\z};
         die "Invalid precomputed reference filename\n" unless defined $candidate;
+        die "Remove the conflicting plain file before selecting a compressed reference\n"
+            if $entry->{path} =~ /\.gz\z/ && -e "$candidate.$kind.json";
+        $kind =~ s/\.compact\z//;
         die "Precomputed reference files must share one path prefix\n"
           if defined($prefix) && $prefix ne $candidate;
         die "Duplicate precomputed reference file\n" if $kinds{$kind}++;
@@ -233,6 +241,7 @@ sub execute_files {
     my $dir=$delivery->{directory};
     my $cwd=getcwd();
     my @commands;
+    my ($cached_matrix, $cached_mds);
     my $safety=assess($operation,$files,$options,undef,$limits);
     my @warnings=@{$safety->{warnings}};
     my $progress=$delivery->{progress} || sub {};
@@ -262,7 +271,6 @@ sub execute_files {
                     }
                 }
             }
-            $progress->('Comparing records'.($command_options{'cytoscape-json'} ? ' and exporting graph' : ''));
             my @cli=('--no-color');
             if (($reference_plan->{mode} || '') eq 'cached') {
                 $progress->("Using precomputed $reference_plan->{dataset} reference");
@@ -277,14 +285,30 @@ sub execute_files {
             push @cli,'--config',$one->('config') if $files->{config} && @{$files->{config}};
             push @cli,'--weights',$one->('weights') if $files->{weights} && @{$files->{weights}};
             push @cli,@args,'--out-file',($operation eq 'patient' ? 'rank.txt' : ($options->{'matrix-format'} || '') eq 'mtx' ? 'matrix.mtx' : 'matrix.txt');
-            push @commands,[$^X,catfile(root(),'bin','pheno-ranker'),@cli];
-            _run_command($dir,@{$commands[-1]});
+            if ($operation eq 'cohort') {
+                $cached_matrix = Pheno::Ranker::Desktop::ReferenceCache::restore_cohort(
+                    $reference_plan, \%command_options, $dir);
+            }
+            if ($cached_matrix) {
+                $progress->("Loaded precomputed $reference_plan->{dataset} Hamming matrix");
+            } else {
+                $progress->('Comparing records'.($command_options{'cytoscape-json'} ? ' and exporting graph' : ''));
+                push @commands,[$^X,catfile(root(),'bin','pheno-ranker'),@cli];
+                _run_command($dir,@{$commands[-1]});
+            }
             my $method = $options->{projection} // (exists($options->{mds}) ? ($options->{mds} ? 'mds' : 'none') : 'mds');
             if ($operation eq 'cohort' && $method ne 'none') {
                 if (-f 'matrix.txt') {
-                    $progress->('Preparing '.uc($method).' projection');
-                    push @commands,_projection_command($method,'matrix.txt',$options->{'similarity-metric-cohort'} || 'hamming',$options,$limits);
-                    eval {_run_command($dir,@{$commands[-1]}); 1} or push @warnings,"Projection failed; comparison outputs are complete: $@";
+                    my $metric = $options->{'similarity-metric-cohort'} || 'hamming';
+                    $cached_mds = $method eq 'mds' && Pheno::Ranker::Desktop::ReferenceCache::restore_mds(
+                        $reference_plan, $metric, $limits->{mdsRecords}, 'matrix.txt', 'mds.json', $cached_matrix);
+                    if ($cached_mds) {
+                        $progress->("Using precomputed $reference_plan->{dataset} MDS coordinates");
+                    } else {
+                        $progress->('Preparing '.uc($method).' projection');
+                        push @commands,_projection_command($method,'matrix.txt',$metric,$options,$limits);
+                        eval {_run_command($dir,@{$commands[-1]}); 1} or push @warnings,"Projection failed; comparison outputs are complete: $@";
+                    }
                 } else { push @{$safety->{notes}},'Projection omitted: a dense matrix is required; Matrix Market output remains complete.' }
             }
         } elsif ($operation eq 'subcohort') {
@@ -327,7 +351,9 @@ sub execute_files {
     };
     my $error=$@; chdir $cwd or die "Cannot restore workspace: $!"; die $error unless $ok;
     $progress->('Publishing outputs');
-    path(catfile($dir,'run.json'))->spew_raw($JSON->encode({operation=>$operation,commands=>\@commands,options=>$options,limits=>$limits,warnings=>\@warnings,notes=>$safety->{notes},engineVersion=>$Pheno::Ranker::Version::VERSION}));
+    path(catfile($dir,'run.json'))->spew_raw($JSON->encode({operation=>$operation,commands=>\@commands,options=>$options,limits=>$limits,warnings=>\@warnings,notes=>$safety->{notes},
+        ($cached_matrix ? (precomputedMatrix => $reference_plan->{dataset}) : ()),
+        ($cached_mds ? (precomputedMds => $reference_plan->{dataset}) : ()),engineVersion=>$Pheno::Ranker::Version::VERSION}));
     my @artifacts;
     find({no_chdir=>1,wanted=>sub {
         return unless -f $File::Find::name && !-l $File::Find::name;

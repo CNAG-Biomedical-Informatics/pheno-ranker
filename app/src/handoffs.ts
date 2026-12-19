@@ -54,7 +54,7 @@ export function acceptsOutput(job: Job, file: OutputFile, operation: string, rol
   const analysis = operation === 'cohort' || operation === 'patient'
   if (job.conversion === 'subcohort') return analysis && role === 'reference' && name === 'subcohort.json'
   if (analysis && role === 'config') return /_config\.yaml$/.test(name)
-  if (analysis && role === 'precomputed') return /\.(glob_hash|ref_hash|ref_binary_hash|coverage_stats)\.json$/.test(name)
+  if (analysis && role === 'precomputed') return /\.(glob_hash|ref_hash|ref_binary_hash(?:\.compact)?|coverage_stats)\.json$/.test(name)
   if (role === 'template') return /(?:\.|\/)glob_hash\.json$/.test(name)
   if (role === 'labels') return /(?:\.|\/)labels\.json$/.test(name)
   if (operation === 'qr-encode' && role === 'source') return /\.ref_binary_hash\.json$/.test(name)

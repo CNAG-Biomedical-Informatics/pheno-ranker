@@ -34,9 +34,13 @@ distributions, section coverage and searchable terms.
 <Tabs defaultValue="desktop" groupId="interface">
 <TabItem value="desktop" label="Desktop">
 
-Open **Tools > Phenotype summary plot**, select BFF or PXF records from a file or
-previous run, then run the utility. Open the HTML report in the results panel;
-expand it to explore the charts and searchable tables. Generic JSON and binary
+1. Open **Tools > Phenotype summary plot**.
+2. Under **Load example**, choose **BFF (36 records)** or **PXF (100 records)**.
+   You can also select your own BFF or PXF file or reuse a previous run.
+3. Select **Run utility**, then expand the HTML report to explore the charts
+   and search the term tables.
+
+Both examples work offline without a prior analysis. Generic JSON and binary
 analysis exports are not supported as summary inputs.
 
 </TabItem>
@@ -56,17 +60,19 @@ Process BFF/PXF (JSON or YAML) data and generate a self-contained HTML report.
 options:
   -h, --help            show this help message and exit
   -i INPUT, --input INPUT
-                        Input JSON or YAML file path (e.g., "data.json" or "data.yaml").
+                        Input JSON or YAML file, optionally gzip-compressed (.gz).
   -o OUTPUT, --output OUTPUT
                         Output HTML file path (default: "output_plots.html")
   -v, --verbose         Increase output verbosity
 
 ```
 
-Example:
+To reproduce the two example reports, run these commands from the repository root:
 
 ```bash
-./bff-pxf-plot -i individuals.json
+utils/bff_pxf_plot/bff-pxf-plot -i t/data/individuals.json -o bff-summary.html
+utils/bff_pxf_plot/bff-pxf-plot -i t/data/pxf_random_100.json -o pxf-summary.html
+utils/bff_pxf_plot/bff-pxf-plot -i share/diseases/hpo/orpha.pxf.json.gz -o orpha-summary.html
 ```
 
 # INSTALLATION

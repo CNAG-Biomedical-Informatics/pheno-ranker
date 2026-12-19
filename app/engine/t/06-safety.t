@@ -27,6 +27,12 @@ $files=records(1501);
 my $limited=assess('cohort',$files,{'cytoscape-json'=>1});
 ok($limited->{skipGraph},'large graphs skipped by default');
 is($limited->{possibleEdges},1125750,'possible undirected edges are explicit');
+my $cache=path($tmp,'cohort.ref_binary_hash.compact.json');
+$cache->spew_raw(encode_json({format=>'pheno-ranker-compact-v1',vectors=>{map {$_=>'value'} 1..1501}}));
+my $compact=assess('cohort',{precomputed=>[{filename=>$cache->basename,path=>"$cache"}]},
+    {'cytoscape-json'=>1});
+is($compact->{recordCount},1501,'preflight counts compact vectors, not header fields');
+ok($compact->{skipGraph},'large compact reference retains the graph safeguard');
 ok(!assess('cohort',$files,{'cytoscape-json'=>1,'allow-large-graph'=>1})->{skipGraph},'explicit graph opt-in works');
 is_deeply(assess('cohort',records(10000),{})->{warnings},[],'10K matrix-only comparison needs no warning');
 is_deeply($limited->{warnings},[],'omitting optional graphs needs no warning');

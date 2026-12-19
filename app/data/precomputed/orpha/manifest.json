@@ -12,34 +12,64 @@
   "dataset": "orpha",
   "engineVersion": "1.09",
   "files": {
+    "orpha.cohort.ref_binary_hash.json.gz": {
+      "bytes": 540162,
+      "sha256": "462c37ee770efde2f1486cd14ae0a23038b63fd17d06053e1c1841e0581258cc",
+      "uncompressedBytes": 34993001,
+      "uncompressedSha256": "7ca5f8b8de281b8efc01b9edce23f39fc658fec1cbb82ec6fbcb24e44570b5d2"
+    },
     "orpha.coverage_stats.json.gz": {
       "bytes": 121,
       "sha256": "974765cb4fc1fb986ed0fe7c94c3f7f006fb9607e8d79eea041fe4f276a012a6",
+      "uncompressedBytes": 156,
       "uncompressedSha256": "0013de89cfe42d5dc1df0be89160ba22f92f7411a19f6e0831b7798cf1d37b2a"
     },
     "orpha.glob_hash.json.gz": {
-      "bytes": 39139,
-      "sha256": "3f4c1092163ee284fcc406add5fb34eef3160a308823037dbbbcd8255181c69f",
-      "uncompressedSha256": "6d3b1de10663d024fdaa5ab1aaf8ddcbab3bd4bcbbc7bc940c7a12aa238f2a13"
+      "bytes": 39105,
+      "sha256": "2975d200ec9961ecd3dfcefe0aff4e57a33070ea3d83320a9436d5bf93f0f792",
+      "uncompressedBytes": 417428,
+      "uncompressedSha256": "eb4bc8e30a361b331aea96cbb9e16da8222c18d71af8cf4a8104f59ae8c18519"
+    },
+    "orpha.hamming.matrix.txt.gz": {
+      "bytes": 6044762,
+      "sha256": "906b11b04ceb075214f27ba95dc816a275f7d76886eae57c6dfd52bd9501843b",
+      "uncompressedBytes": 17792355,
+      "uncompressedSha256": "a94c80fb20fcf1f10fbd6883bcc3afb73c18f1ad0b25937e24f92380acaed3fa"
+    },
+    "orpha.hamming.mds.json.gz": {
+      "bytes": 58620,
+      "sha256": "af5816be2e60e3473358d2ab3957aee6b84056a1e01e269ecf62a9f732512288",
+      "uncompressedBytes": 174866,
+      "uncompressedSha256": "0950a8275063dfacab15e9bfaa74f1c8869bcaa6cb32512f8ed6afaf5568885a"
+    },
+    "orpha.intersections.bin.gz": {
+      "bytes": 832938,
+      "sha256": "65aa4f2b1419530ce1cae4c06fe894e6418dd13f8661086f37d59d108a607132",
+      "uncompressedBytes": 2883670,
+      "uncompressedSha256": "e84bc06a392af02c0518dfac953cab310e9fb09063943416406c9157b7f50930"
     },
     "orpha.labels.json.gz": {
       "bytes": 111782,
       "sha256": "77cac7a648eabd17d000b5ab4b4530e9d1385ee484eef240a8868eed1c62a1b7",
+      "uncompressedBytes": 603195,
       "uncompressedSha256": "5727ea34c60f2ecea9a23dbd71ebeb0655981ef7ca19bdf96ffa61845bd71ced"
     },
-    "orpha.ref_binary_hash.json.gz": {
-      "bytes": 488504,
-      "sha256": "2eff2da8369019f24899290ab1b7e7f64dfb1156250c63780bb8ea7a7e8552ab",
-      "uncompressedSha256": "7ca5f8b8de281b8efc01b9edce23f39fc658fec1cbb82ec6fbcb24e44570b5d2"
+    "orpha.ref_binary_hash.compact.json.gz": {
+      "bytes": 189677,
+      "sha256": "a33a691ccb0b55db0d9049522466f33d3053f28dd9d4f6cd63e01687e1494570",
+      "uncompressedBytes": 319722,
+      "uncompressedSha256": "ff7f441812a8661cb0bbf73f9f5c2efd8f5c91d88698c599ae30cd5691e7c55d"
     },
     "orpha.ref_hash.json.gz": {
       "bytes": 344595,
       "sha256": "c8411a993fd7096ffb41f2a718d779665bb547c1537e6b226646a199bb7a20fa",
+      "uncompressedBytes": 4453653,
       "uncompressedSha256": "c381ef1c234ce23381a16322bfe0a226571e6b510d499e219e9fba04db120004"
     }
   },
-  "formatVersion": 1,
+  "formatVersion": 2,
   "globalFeatureCount": 7075,
+  "hammingMatrixSha256": "a94c80fb20fcf1f10fbd6883bcc3afb73c18f1ad0b25937e24f92380acaed3fa",
   "settings": {
     "include-terms": [
       "phenotypicFeatures"

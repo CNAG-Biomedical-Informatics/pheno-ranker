@@ -13,9 +13,11 @@ our @EXPORT_OK =
 sub build_variable_index {
     my ( $glob_hash, $weight ) = @_;
 
-    # Sort the final reference vocabulary once, after any variable sampling.
+    # Assign positions only after all reference records have been seen and
+    # any sampling is complete. A later key could sort before an earlier one.
+    # Sorting once gives every reference and target the same column order,
+    # independent of record order and Perl's hash iteration order.
     # For [Blue, Green, Red, Short, Tall], Red is at position 2 and Tall at 4.
-    # A record with just those two variables turns 00000 into 00101.
     my @keys = sort keys %$glob_hash;
     my %position;
     @position{@keys} = ( 0 .. $#keys );
@@ -58,8 +60,11 @@ sub encode_records {
         my $binary_str          = $index->{zeros};
         my $binary_str_weighted = $index->{weighted_zeros};
 
-        # Visit only the variables present in this record. Target-only and
-        # sampled-out variables have no position in the reference vector.
+        # Start with a full-length zero vector and look up only the record's
+        # own keys. Red and Tall turn 00000 into 00101 in either order; absent
+        # variables already have the correct bit. With 30 keys in a record
+        # and 7,000 in the reference, this takes 30 lookups instead of 7,000.
+        # Target-only and sampled-out keys have no position. Position 0 is valid.
         for my $key ( keys %{ $cmp_hash->{$individual_id} } ) {
             my $pos = $position->{$key};
             next unless defined $pos;

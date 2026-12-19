@@ -19,7 +19,7 @@ $prefix->child('lib')->mkpath;
 my $perl = $prefix->child('bin/perl');
 $perl->spew("#!/bin/sh\nexit 0\n");
 chmod 0755, "$perl" or die $!;
-for my $file (qw(bin/pheno-ranker LICENSE t/data/individuals.json t/data/patient.json t/data/example.csv)) {
+for my $file (qw(bin/pheno-ranker LICENSE t/data/individuals.json t/data/patient.json t/data/example.csv t/data/pxf_random_100.json)) {
     $root->child($file)->spew("test\n");
 }
 my $helper = $tmp->child('helper');
@@ -28,6 +28,9 @@ chmod 0755, "$helper" or die $!;
 my @stage = ($^X, 'app/scripts/stage-desktop-engine.pl',
     '--root', "$root", '--perl-prefix', "$prefix", '--python-helper', "$helper");
 is(system(@stage), 0, 'stage minimal engine with executable helper');
+for my $file (qw(individuals.json pxf_random_100.json)) {
+    ok(-f $root->child('app/src-tauri/engine/t/data', $file), "installer includes plot example $file");
+}
 my $staged = $root->child('app/src-tauri/engine/python/pheno-ranker-helper');
 ok(-x "$staged", 'copied Python helper remains executable');
 is((stat "$staged")[2] & 0777, 0755, 'source permissions preserved');

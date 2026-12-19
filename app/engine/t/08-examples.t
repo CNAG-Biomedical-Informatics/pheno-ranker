@@ -17,6 +17,14 @@ for my $mode (qw(patient cohort csv omim orpha)) {
     my $files = example_files($mode);
     ok(-f $_, "$mode example file exists") for values %$files;
 }
+for my $example (['summary-bff', 36, 'sex'], ['summary-pxf', 100, 'subject']) {
+    my ($mode, $count, $field) = @$example;
+    my $paths = example_files($mode);
+    is_deeply([keys %$paths], ['source'], "$mode loads one plot input");
+    my $records = decode_json(path($paths->{source})->slurp_raw);
+    is(scalar @$records, $count, "$mode has the advertised record count");
+    ok(exists $records->[0]{$field}, "$mode contains $field");
+}
 eval { example_files('../etc/passwd') };
 like($@, qr/Unknown example/, 'example selection is an allowlist');
 eval { example_files('corpus') };

@@ -3,11 +3,11 @@ import PhenopacketStore from './PhenopacketStore'
 import type {FileHandle} from '../types'
 
 export const useCases = {
-  omim: {
-    label: 'OMIM disease profiles',
-  },
   orpha: {
     label: 'ORPHA disease profiles',
+  },
+  omim: {
+    label: 'OMIM disease profiles',
   },
 }
 export type UseCaseId = keyof typeof useCases
@@ -33,7 +33,7 @@ export default function UseCaseExamples({id, onChange, operation, loadedReferenc
     </div>
     {id !== 'store' ? <><p>{operation === 'patient'
       ? 'Rank disease profiles by Jaccard similarity to the patient’s phenotypic features.'
-      : 'Compare all disease profiles by Hamming distance across phenotypic features. This can take several minutes.'}</p>
+      : 'Compare all disease profiles by Hamming distance across phenotypic features.'}</p>
     <p className="muted">HPO annotations, January 25, 2025.{operation === 'patient' && ' Example patient: PMID_35344616_A2, Monarch Initiative Phenopacket Corpus (BSD-3-Clause).'}</p></>
       : <PhenopacketStore operation={operation} disabled={disabled} onBusy={onBusy} onLoad={onStoreLoad}/>}
   </section>

@@ -7,6 +7,7 @@ use feature qw(say);
 use JSON::XS;
 use Pheno::Ranker::Metrics;
 use Pheno::Ranker::Compare::Alignment qw(create_alignment);
+use Pheno::Ranker::Compare::Compact qw(is_compact);
 use Pheno::Ranker::Compare::Remap qw(guess_label);
 
 use Exporter 'import';
@@ -54,26 +55,30 @@ sub compare_and_rank {
     my ($tar) = keys %{$tar_binary_hash};
     my $tar_str_weighted =
       $tar_binary_hash->{$tar}{binary_digit_string_weighted};
+    my $packed_score = is_compact($ref_binary_hash)
+      ? $ref_binary_hash->patient_scorer($tar_str_weighted) : undef;
 
     # Load TAR number of vars
     my $target_vars = keys %{ $tar_hash->{$tar} };
 
     for my $key ( keys %{$ref_binary_hash} ) {    # No need to sort
 
-        # Load REF binary string
-        my $ref_str_weighted =
-          $ref_binary_hash->{$key}{binary_digit_string_weighted};
         say "Comparing <id:$key> --- <id:$tar>" if $self->{verbose};
-        say "REF:$ref_str_weighted\nTAR:$tar_str_weighted\n"
-          if ( defined $self->{debug} && $self->{debug} > 1 );
+        if ( defined $self->{debug} && $self->{debug} > 1 ) {
+            my $ref = $packed_score ? $ref_binary_hash->record($key) : $ref_binary_hash->{$key};
+            say "REF:$ref->{binary_digit_string_weighted}\nTAR:$tar_str_weighted\n";
+        }
+        if ($packed_score) {
+            @{$score->{$key}}{qw(hamming jaccard absent shared)} = $packed_score->($key);
+        }
+        else {
+            my $ref_str_weighted = $ref_binary_hash->{$key}{binary_digit_string_weighted};
 
-        # Hamming
-        $score->{$key}{hamming} =
-          hd_fast( $ref_str_weighted, $tar_str_weighted );
-
-        # Jaccard uses weighted positions, not the distinct count used for coverage.
-        ( $score->{$key}{jaccard} ) =
-          jaccard_similarity( $ref_str_weighted, $tar_str_weighted );
+            # Jaccard uses weighted positions, not the distinct count used for coverage.
+            $score->{$key}{hamming} = hd_fast( $ref_str_weighted, $tar_str_weighted );
+            ( $score->{$key}{jaccard} ) =
+              jaccard_similarity( $ref_str_weighted, $tar_str_weighted );
+        }
 
         # Add values
         push @{ $stat->{hamming_data} }, $score->{$key}{hamming};
@@ -135,13 +140,15 @@ sub compare_and_rank {
     {
 
         my ( $n_00, $intersect, $alignment_str_ascii, $alignment_arr_csv );
+        my $ref = $ref_binary_hash->{$key};
         if ( defined $align ) {
+            $ref = $ref_binary_hash->record($key) if $packed_score;
             say "$count: Creating alignment <id:$key>" if $self->{verbose};
             ( $n_00, $alignment_str_ascii, $alignment_arr_csv, $intersect ) =
               create_alignment(
                 {
                     ref_key               => $key,
-                    ref_str_weighted      => $ref_binary_hash->{$key}{binary_digit_string_weighted},
+                    ref_str_weighted      => $ref->{binary_digit_string_weighted},
                     tar_str_weighted      => $tar_str_weighted,
                     glob_hash             => $glob_hash,
                     sorted_keys_glob_hash => $sorted_keys,
@@ -149,9 +156,11 @@ sub compare_and_rank {
                 }
               );
         }
+        elsif ($packed_score) {
+            ( $n_00, $intersect ) = @{$score->{$key}}{qw(absent shared)};
+        }
         else {
-            ( $n_00, $intersect ) = _overlap_counts(
-                $ref_binary_hash->{$key}{binary_digit_string}, $tar_str );
+            ( $n_00, $intersect ) = _overlap_counts( $ref->{binary_digit_string}, $tar_str );
         }
 
         # LENGTH subtracts the number of jointly absent variables from the
@@ -243,7 +252,7 @@ sub compare_and_rank {
 
             # Add data to dataframe
             push @dataframe, join ';', qq/R|$key/,
-              ( split //, $ref_binary_hash->{$key}{binary_digit_string} );
+              ( split //, $ref->{binary_digit_string} );
 
             # Add values to info
             $info{$key} = {
@@ -253,11 +262,11 @@ sub compare_and_rank {
                 reference_id            => $key,
                 target_id               => $tar,
                 reference_binary_string =>
-                  $ref_binary_hash->{$key}{binary_digit_string},
+                  $ref->{binary_digit_string},
                 target_binary_string =>
                   $tar_binary_hash->{$key}{binary_digit_string},
                 reference_binary_string_weighted =>
-                  $ref_binary_hash->{$key}{binary_digit_string_weighted},
+                  $ref->{binary_digit_string_weighted},
                 target_binary_string_weighted =>
                   $tar_binary_hash->{$key}{binary_digit_string_weighted},
                 alignment_length   => $length_align_corrected,

@@ -54,15 +54,17 @@ def ensure_parent_dir(file_path):
     if parent:
         os.makedirs(parent, exist_ok=True)
 
-def load_json_file(file_path):
-    """ Loads JSON data from a file. """
-    with open(file_path, 'r', encoding='utf-8') as file:
-        return json.load(file)
+def load_json_file(file_path, **options):
+    """Read plain or gzip-compressed JSON without changing the QR payload."""
+    opener = gzip.open if str(file_path).lower().endswith('.gz') else open
+    with opener(file_path, 'rt', encoding='utf-8') as file:
+        return json.load(file, **options)
 
 def save_json_file(data, file_path):
     """ Saves JSON data to a file and ensures it ends with a newline character. """
     ensure_parent_dir(file_path)
-    with open(file_path, 'w', encoding='utf-8', newline='\n') as file:
+    opener = gzip.open if str(file_path).lower().endswith('.gz') else open
+    with opener(file_path, 'wt', encoding='utf-8', newline='\n') as file:
         json.dump(data, file, indent=4)
         file.write('\n')  # Add a newline character at the end
 
@@ -180,9 +182,7 @@ def load_vector_labels(filename, template):
                 raise ValueError(f'Duplicate key in labels file: {key}')
             result[key] = value
         return result
-    opener = gzip.open if str(filename).endswith('.gz') else open
-    with opener(filename, 'rt', encoding='utf-8') as handle:
-        labels = json.load(handle, object_pairs_hook=unique_keys)
+    labels = load_json_file(filename, object_pairs_hook=unique_keys)
     validate_vector_labels(labels, template)
     return labels
 
@@ -301,7 +301,7 @@ def generate_csv_from_pngs(png_files, csv_file_path):
 # CLI setup functions
 def setup_qr_generation_cli():
     parser = argparse.ArgumentParser(description='Generate QR codes from JSON data.')
-    parser.add_argument('-i', '--input', required=True, type=readable_file, help='Input JSON file path')
+    parser.add_argument('-i', '--input', required=True, type=readable_file, help='Reference binary hash (.json or .json.gz)')
     parser.add_argument('-o', '--output', default='qr_codes', help='Output directory for QR codes')
     parser.add_argument('--qr-version', type=qr_version, default=1, help='Specifies the version of the QR code (integer from 1 to 40).')
     parser.add_argument('--no-compress', action='store_true', help='Disable compression of the binary digit string')
@@ -310,8 +310,8 @@ def setup_qr_generation_cli():
 def setup_qr_decoding_cli():
     parser = argparse.ArgumentParser(description='Decode QR codes to JSON format.')
     parser.add_argument('-i', '--input', nargs='+', required=True, help='Input PNG files (e.g., "image1.png image2.png")')
-    parser.add_argument('-t', '--template', required=True, type=readable_file, help='JSON template file')
-    parser.add_argument('-o', '--output', default='decoded.json', help='Output JSON file')
+    parser.add_argument('-t', '--template', required=True, type=readable_file, help='Global template (.json or .json.gz)')
+    parser.add_argument('-o', '--output', default='decoded.json', help='Output JSON file; append .gz for gzip')
     parser.add_argument('--generate-csv', action='store_true', help='Generate a CSV file with QR code data')
     parser.add_argument('--csv-file', default='qr_data.csv', help='Output CSV file path (default: qr_data.csv)')
     return parser.parse_args()

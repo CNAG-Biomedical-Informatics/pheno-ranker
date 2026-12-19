@@ -65,6 +65,8 @@ sub parse_args {
         'max-number-vars:i'                  => \my $max_number_vars,
         'include-hpo-ascendants'             => \my $include_hpo_ascendants,
         'export|e:s'                         => \my $export,
+        'export-compact=s'                   => \my $export_compact,
+        'gzip-exports'                       => \my $gzip_exports,
         'align|a:s'                          => \my $align,
         'cytoscape-json:s'                   => \my $cytoscape_json,
         'graph-stats:s'                      => \my $graph_stats,
@@ -152,6 +154,12 @@ sub parse_args {
         $glob_hash_file       = resolve_file( $precomputed_ref_prefix . '.glob_hash.json' );
         $ref_hash_file        = resolve_file( $precomputed_ref_prefix . '.ref_hash.json' );
         $ref_binary_hash_file = resolve_file( $precomputed_ref_prefix . '.ref_binary_hash.json' );
+        my $compact = resolve_file( $precomputed_ref_prefix . '.ref_binary_hash.compact.json' );
+        if ( -e $compact ) {
+            die "Both standard and compact vectors exist for <$precomputed_ref_prefix>; use separate prefixes\n"
+              if -e $ref_binary_hash_file;
+            $ref_binary_hash_file = $compact;
+        }
         $coverage_stats_file  = resolve_file( $precomputed_ref_prefix . '.coverage_stats.json' );
         my $candidate = resolve_file( $precomputed_ref_prefix . '.labels.json' );
         $labels_file = $candidate if -e $candidate;
@@ -178,6 +186,8 @@ sub parse_args {
         align                              => $align,
         align_basename                     => $align_basename,
         export                             => $export,
+        export_compact                     => $export_compact,
+        gzip_exports                       => $gzip_exports,
         export_basename                    => $export_basename,
         out_file                           => $out_file,
         cytoscape_json                     => $cytoscape_json,

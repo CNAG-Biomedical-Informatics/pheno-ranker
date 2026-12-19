@@ -5,6 +5,7 @@ import styles from './index.module.css';
 
 export default function Home() {
   const objectiveUrl = useBaseUrl('/img/pheno-ranker-objective.svg');
+  const heatmapUrl = useBaseUrl('/img/desktop-clustered.png');
 
   return (
     <Layout
@@ -13,35 +14,31 @@ export default function Home() {
       <main className={styles.page}>
         <section className={styles.hero}>
           <div className={styles.heroInner}>
-            <div className={styles.heroCopy}>
-              <p className={styles.kicker}>Phenotypic and clinical record comparison</p>
+            <div>
               <h1>Pheno-Ranker</h1>
               <p className={styles.claim}>
-                Compare cohorts and rank target records from structured phenotypic
-                and clinical data.
+                Compare records across cohorts or rank reference records by
+                similarity to one patient.
               </p>
               <p className={styles.lede}>
-                Pheno-Ranker compares Beacon v2 Models, Phenopackets v2, and
-                configured JSON or YAML records using Hamming distance or Jaccard
-                similarity. Set up analyses and explore results in the Desktop
-                App, or use the CLI for scripted workflows. Both run locally
-                without a database or hosted service.
+                Explore phenotypic, clinical and other categorical data in
+                Pheno-Ranker Desktop. Compare profiles locally using Hamming
+                distance or Jaccard similarity. For scripts and batch jobs,
+                the CLI uses the same analysis engine.
               </p>
               <div className={styles.actions}>
+                <a className={styles.download}
+                  href="https://github.com/CNAG-Biomedical-Informatics/pheno-ranker/releases">
+                  Download Desktop
+                </a>
                 <Link className={styles.action} to="/desktop">
-                  Desktop App
+                  Desktop guide
                 </Link>
-                <Link
-                  className={styles.action}
-                  to="/download-and-installation#first-run">
-                  CLI installation
-                </Link>
-                <Link className={styles.action} to="/other-formats">
-                  Supported Inputs
-                </Link>
-                <Link className={styles.action} to="/citation">
-                  Publication
-                </Link>
+              </div>
+              <div className={styles.links}>
+                <Link to="/other-formats">Supported inputs</Link>
+                <Link to="/download-and-installation#command-line-interface">CLI installation</Link>
+                <Link to="/citation">Publication</Link>
               </div>
             </div>
 
@@ -52,70 +49,41 @@ export default function Home() {
                 alt="Structured phenotypic and clinical records are compared by Pheno-Ranker to produce rankings and matrices"
               />
               <figcaption>
-                Structured records are compared to produce target rankings or
-                cohort matrices.
+                Cohort comparison produces a matrix. Patient ranking orders
+                reference records by their similarity to the target.
               </figcaption>
             </figure>
           </div>
         </section>
 
-        <section className={styles.scopeSection}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <p className={styles.sectionLabel}>Current scope</p>
-              <h2>Supported operations</h2>
-            </div>
+        <section className={styles.example}>
+          <div className={styles.instructions}>
+            <h2>Compare 36 example records</h2>
             <p>
-              Available outputs and statistics depend on the selected mode and
-              similarity metric. Input-specific requirements are documented with
-              each supported format.
+              In <Link to="/cohort">Cohort comparison</Link>, choose
+              <strong> Examples &gt; Load example</strong>, then <strong>Run analysis</strong>.
+            </p>
+            <p>
+              Open <strong>Heatmap</strong> and select <strong>Cluster rows and columns</strong>.
+              Click a cell to see which terms the two records share and where they differ.
+            </p>
+            <p>
+              To compare one patient with disease profiles instead, try
+              the <Link to="/omim-database">ORPHA and OMIM example</Link>.
             </p>
           </div>
-
-          <div className={styles.operationGrid}>
-            <article className={styles.operation}>
-              <span>Cohort mode</span>
-              <h3>Compute all-vs-all comparisons</h3>
-              <p>
-                Calculate pairwise Hamming distances or Jaccard similarities and
-                write dense or sparse matrices.
-              </p>
-            </article>
-            <article className={styles.operation}>
-              <span>Patient mode</span>
-              <h3>Rank records against a target</h3>
-              <p>
-                Compare target records with reference cohorts and report ranked
-                matches with overlap and completeness statistics.
-              </p>
-            </article>
-            <article className={styles.operation}>
-              <span>Structured inputs</span>
-              <h3>Use native or configured records</h3>
-              <p>
-                Read BFF and PXF directly, normalize other clinical standards
-                with Convert-Pheno, or prepare generic JSON, YAML, and CSV data.
-              </p>
-            </article>
-            <article className={styles.operation}>
-              <span>Result export</span>
-              <h3>Inspect and reuse outputs</h3>
-              <p>
-                Export rankings, matrices, coverage information, intermediate
-                records, and thresholded graphs for downstream analysis.
-              </p>
-            </article>
-          </div>
-
-          <aside className={styles.scopeNote}>
-            <strong>Scope</strong>
-            <p>
-              Pheno-Ranker measures similarity between encoded categorical
-              profiles. It does not establish a diagnosis, curate source
-              terminology, or replace clinical interpretation and data-quality
-              review.
-            </p>
-          </aside>
+          <figure className={styles.heatmap}>
+            <a href={heatmapUrl} aria-label="View the clustered heatmap at full size">
+              <img src={heatmapUrl} alt="Desktop heatmap with two records selected and their shared and differing terms in the Inspector" />
+            </a>
+            <figcaption>
+              The selected records share 73 terms. Two occur only in the first
+              record and four only in the second, giving a Hamming distance of 6.
+            </figcaption>
+          </figure>
+          <p className={styles.scopeNote}>
+            Similarity scores describe the recorded features. They do not establish a diagnosis.
+          </p>
         </section>
       </main>
     </Layout>

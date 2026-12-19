@@ -70,8 +70,10 @@
 .desktop-shell button:has(> svg) { display:inline-flex; align-items:center; gap:8px; }
 .desktop-shell button > svg { margin-inline:0; }
 .tools-picker { position:relative; }
-.tools-list { position:absolute; top:calc(100% + 6px); left:0; z-index:20; width:260px; max-width:calc(100vw - 32px); max-height:60vh; overflow:auto; padding:4px; border:1px solid var(--desk-line); border-radius:4px; background:var(--desk-panel); box-shadow:0 4px 12px #0002; }
-.tools-list button { display:block; width:100%; text-align:left; border:0; }
+.tools-list { position:absolute; top:calc(100% + 6px); left:0; z-index:20; width:260px; max-width:calc(100vw - 32px); max-height:calc(100vh - 100px); overflow:auto; padding:5px; border:1px solid var(--desk-line); border-radius:8px; background:var(--desk-panel); box-shadow:0 4px 12px #0002; }
+.tools-group + .tools-group { margin-top:5px; padding-top:4px; border-top:1px solid var(--desk-line); }
+.tools-group-label { padding:5px 12px 3px; font-size:11px; font-weight:600; color:var(--desk-muted); }
+.tools-list button { width:100%; text-align:left; border:0; }
 .tools-list .tool-icon { color:var(--desk-muted); }
 .conversion-heading h1:has(.tool-icon) { display:flex; align-items:center; gap:10px; }
 .conversion-heading .tool-icon { width:24px; height:24px; flex-shrink:0; color:var(--desk-accent); stroke-width:1.6; }
@@ -137,6 +139,11 @@
 .similarity-score > span { width:clamp(36px,6vw,92px); height:6px; background:var(--desk-line); border-radius:3px; overflow:hidden; }
 .similarity-score i { display:block; height:100%; background:var(--desk-accent); }
 .result-image { display:block; max-width:100%; height:auto; }
+.qr-results-header, .qr-saved { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.qr-results-header { justify-content:space-between; margin-bottom:8px; }
+.output-pane .qr-results-header .cohort-views { margin:0; }
+.qr-saved { color:var(--desk-muted); font-size:12px; }
+.qr-saved strong, .qr-saved code { color:var(--desk-ink); }
 .qr-record-browser { display:grid; grid-template-columns:minmax(200px, 1fr) minmax(0, 2fr); gap:20px; padding:16px; }
 .qr-record-list { list-style:none; padding:0; margin:0; max-height:540px; overflow:auto; }
 .qr-record-list li { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
